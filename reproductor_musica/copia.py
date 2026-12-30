@@ -1,16 +1,18 @@
-"""Crea una biblioteca nova i independent amb una còpia d'uns quants àlbums.
+"""Copia uns quants àlbums a una altra biblioteca: una de nova o una que ja existeix.
 
 Els fitxers conserven el camí a partir de la carpeta de música: així hi valen les mateixes claus i
 l'època i el país que es dedueixen de les carpetes. La biblioteca original només es llegeix.
 """
+import filecmp
 import logging
 import os
 import shutil
+import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass, field
 
 from . import esborra, escaner, rutes
-from .biblioteca import Biblioteca
+from .biblioteca import VERSIO_ESQUEMA, Biblioteca
 
 _TROS = 4 << 20
 _DEL_DISC = {"lost+found", "System Volume Information", "$RECYCLE.BIN"}
@@ -27,6 +29,7 @@ class Pla:
     albums: list = field(default_factory=list)
     falten: list = field(default_factory=list)   # àlbums que no es copien: no se'n troba algun àudio
     fitxers: list = field(default_factory=list)  # [(camí, mida)]
+    motius: list = field(default_factory=list)   # [(àlbum que no es pot afegir, per què)]
 
     @property
     def mida(self):
@@ -54,6 +57,30 @@ def carpeta_valida(arrel, desti):
         raise ValueError("La carpeta ha de ser buida: tria'n una altra o crea'n una de nova")
     if not os.access(desti, os.W_OK | os.X_OK):
         raise ValueError("En aquesta carpeta no s'hi pot escriure")
+    return desti
+
+
+def biblioteca_valida(arrel, desti):
+    """El camí d'una biblioteca que ja existeix, o ValueError amb el motiu per no afegir-hi res."""
+    desti, arrel = os.path.realpath(rutes.carpeta_triada(desti)), os.path.realpath(arrel)
+    if desti == arrel:
+        raise ValueError("És la biblioteca que tens oberta: tria'n una altra")
+    if os.path.commonpath((arrel, desti)) in (arrel, desti):
+        raise ValueError("Les dues biblioteques no poden ser l'una dins de l'altra")
+    if not rutes.te_dades(desti):
+        raise ValueError(f"Aquí no hi ha cap biblioteca: tria la carpeta que conté «{rutes.SUBCARPETA}»")
+    if not all(os.access(c, os.W_OK | os.X_OK) for c in (desti, rutes.dades(desti))):
+        raise ValueError("En aquesta biblioteca no s'hi pot escriure")
+    try:
+        con = sqlite3.connect(rutes.base_dades(desti))
+        try:
+            versio = con.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        raise ValueError(f"No es pot llegir la biblioteca: {e}") from e
+    if versio != VERSIO_ESQUEMA:  # obrir-la aquí en buidaria els àlbums, i no se sabria quins hi ha
+        raise ValueError("És d'una altra versió del programa: obre-la un cop i torna-ho a provar")
     return desti
 
 
@@ -100,6 +127,46 @@ def prepara(arrel, tots, albums, pistes_de):
     return pla
 
 
+def _iguals(a, b):
+    """No es fia de la data, que alguns discs arrodoneixen."""
+    return (os.path.isfile(b) and os.path.getsize(a) == os.path.getsize(b)
+            and filecmp.cmp(a, b, shallow=False))
+
+
+def prepara_afegir(arrel, tots, albums, pistes_de, desti):
+    """Com «prepara», per a una biblioteca que ja existeix: hi deixa fora els àlbums que no hi poden anar."""
+    externa = Biblioteca(desti)
+    try:
+        seus = externa.albums()
+        # Un àlbum que consta a les dades però que ja no té els fitxers es pot tornar a afegir.
+        claus = {a.clau for a in albums}
+        hi_son = {a.clau for a in seus if a.clau in claus
+                  and all(os.path.isfile(p.fitxer) for p in externa.pistes([a]))}
+        titols = {(externa.relatiu(a.carpeta), a.titol.casefold()) for a in seus if a.clau not in claus}
+    finally:
+        externa.tanca()
+    pla, fitxers = Pla(), {}
+    for a in albums:
+        if a.clau in hi_son:
+            pla.motius.append((a, "ja hi és"))
+            continue
+        un = prepara(arrel, tots, [a], pistes_de)
+        nous = {c: m for c, m in un.fitxers if c not in fitxers}
+        parelles = [(c, os.path.join(desti, os.path.relpath(c, arrel))) for c in nous]
+        existents = {c: n for c, n in parelles if os.path.lexists(n)}
+        if un.falten:
+            pla.motius.append((a, "hi falten fitxers"))
+        elif (os.path.relpath(a.carpeta, arrel), a.titol.casefold()) in titols:
+            pla.motius.append((a, "a la mateixa carpeta n'hi ha un altre amb aquest títol"))
+        elif xoc := next((n for c, n in existents.items() if not _iguals(c, n)), None):
+            pla.motius.append((a, f"ja hi ha un fitxer diferent a «{os.path.relpath(xoc, desti)}»"))
+        else:
+            pla.albums.append(a)
+            fitxers |= {c: m for c, m in nous.items() if c not in existents}
+    pla.fitxers = sorted(fitxers.items())
+    return pla
+
+
 class _Copia:
     """Recorda què ha creat, per poder-ho treure tot, i només això, si no s'acaba."""
 
@@ -132,6 +199,12 @@ class _Copia:
         except OSError as e:  # alguns discs no ho deixen fer
             log.info("No es pot conservar la data de %s: %s", nou, e)
 
+    def copia_tot(self, pla):
+        for origen, _ in pla.fitxers:
+            if self.atura():
+                raise Cancellada
+            self.copia(origen)
+
     def desfes(self):
         if self.dades:
             shutil.rmtree(rutes.dades(self.desti), ignore_errors=True)
@@ -151,10 +224,7 @@ def crea(arrel, desti, pla, progres=lambda fet: None, atura=lambda: False):
     desti = carpeta_valida(arrel, desti)
     feina = _Copia(arrel, desti, progres, atura)
     try:
-        for origen, _ in pla.fitxers:
-            if atura():
-                raise Cancellada
-            feina.copia(origen)
+        feina.copia_tot(pla)
         # Les dades, al final: mentre no hi són, el programa no la pren per una biblioteca.
         feina.dades = True
         rutes.prepara(desti)
@@ -175,3 +245,33 @@ def crea(arrel, desti, pla, progres=lambda fet: None, atura=lambda: False):
     except BaseException:
         feina.desfes()
         raise
+
+
+def afegeix(arrel, desti, pla, progres=lambda fet: None, atura=lambda: False):
+    """Afegeix els àlbums a una biblioteca que ja existeix. Retorna quants n'hi ha quedat.
+
+    No canvia res del que ja hi havia: ni fitxers, ni dades, ni llistes. Els àlbums hi entren com a nous,
+    amb la data d'avui. Si es cancel·la o falla mentre es copien, treu només el que ha creat.
+    """
+    desti = biblioteca_valida(arrel, desti)
+    feina = _Copia(arrel, desti, progres, atura)
+    claus = {a.clau for a in pla.albums}
+    externa = None
+    try:
+        try:
+            feina.copia_tot(pla)
+            externa, vella = Biblioteca(desti), Biblioteca(arrel)
+            try:
+                vella.copia_correccions(externa, claus, {p.clau for a in pla.albums for p in a.pistes},
+                                        feina.fitxers)
+            finally:
+                vella.tanca()
+        except BaseException:
+            feina.desfes()
+            raise
+        # A partir d'aquí ja hi és tot: si la lectura s'interromp, s'acabarà en obrir la biblioteca.
+        escaner.escaneja(externa)
+        return len(claus & {a.clau for a in externa.albums()})
+    finally:
+        if externa:
+            externa.tanca()

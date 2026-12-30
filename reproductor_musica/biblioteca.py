@@ -380,11 +380,11 @@ class Biblioteca:
         self.con.executemany("INSERT INTO llista_pista VALUES(?,?,?,?)",
                              [(id_llista, i, clau, text) for i, (clau, text) in enumerate(contingut)])
 
-    def copia_dades(self, nova, albums, pistes):
+    def copia_correccions(self, nova, albums, pistes, creats=None):
         """Copia a una altra biblioteca el que l'usuari ha escrit d'aquests àudios.
 
-        albums i pistes: conjunts de claus. De les llistes fetes a mà només hi van aquestes pistes, i
-        les que quedarien buides no es creen; les automàtiques hi van totes, perquè són regles.
+        albums i pistes: conjunts de claus. El que l'altra ja en tingui escrit no es canvia. A la llista
+        «creats» s'hi afegeixen les caràtules copiades.
         """
         with nova.con as c:
             for ambit, claus in (("album", albums), ("pista", pistes)):
@@ -398,8 +398,19 @@ class Biblioteca:
                             continue
                         if not os.path.exists(desti):
                             os.makedirs(os.path.dirname(desti), exist_ok=True)
+                            if creats is not None:
+                                creats.append(desti)
                             shutil.copyfile(origen, desti)
-                    c.execute("INSERT OR REPLACE INTO correccio VALUES(?,?,?,?)", (ambit, clau, camp, valor))
+                    c.execute("INSERT OR IGNORE INTO correccio VALUES(?,?,?,?)", (ambit, clau, camp, valor))
+
+    def copia_dades(self, nova, albums, pistes):
+        """Com «copia_correccions», per a una biblioteca acabada de crear: també les dates i les llistes.
+
+        De les llistes fetes a mà només hi van aquestes pistes, i
+        les que quedarien buides no es creen; les automàtiques hi van totes, perquè són regles.
+        """
+        self.copia_correccions(nova, albums, pistes)
+        with nova.con as c:
             c.executemany("INSERT OR REPLACE INTO incorporacio VALUES(?,?)",
                           [f for f in self.con.execute("SELECT clau,data FROM incorporacio") if f[0] in albums])
         for i, nom, _, regles in self.llistes():

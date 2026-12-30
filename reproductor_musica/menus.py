@@ -122,6 +122,7 @@ def opcions_albums(finestra, albums):
         opcions.append(("Obre la carpeta", lambda: finestra.obre_fitxer(un.carpeta)))
     opcions.append(("Mou a una altra carpeta…", lambda: finestra.mou_albums(albums)))
     opcions.append((f"Crea una biblioteca nova amb {quins}…", lambda: finestra.copia_albums(albums)))
+    opcions.append(("Afegeix a una altra biblioteca…", lambda: finestra.afegeix_a_externa(albums)))
     opcions.append((f"Esborra {quins}…", lambda: finestra.esborra_albums(albums)))
     return opcions
 

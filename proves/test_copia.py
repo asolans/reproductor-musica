@@ -141,6 +141,88 @@ class BibliotecaNova(unittest.TestCase):
         (self.desti / "lost+found").mkdir()
         self.assertEqual(copia.carpeta_valida(self.b.arrel, str(self.desti)), str(self.desti))
 
+    # --- Afegir a una biblioteca que ja existeix ---
+    def afegeix(self, *albums, **opcions):
+        pla = copia.prepara_afegir(self.b.arrel, self.tots, albums, self.pistes_de, str(self.desti))
+        return pla, copia.afegeix(self.b.arrel, str(self.desti), pla, **opcions)
+
+    def test_afegeix_sense_tocar_el_que_hi_ha(self):
+        a, v, bach = self.album("Àlbum"), self.album("Vivaldi"), self.album("Bach")
+        [pb] = self.pistes_de([bach])
+        imatge(self.d / "x.png")
+        self.b.desa_correccions([("album", bach.clau, "caratula", str(self.d / "x.png")),
+                                 ("pista", pb.clau, "nota", "Bonica"), ("album", v.clau, "nota", "d'aquí")])
+        self.b.crea_llista("Nit", [(pb.clau, "c")])
+        with self.b.con as con:
+            con.execute("UPDATE incorporacio SET data=1000")
+        _, nova = self.crea(v)
+        nova.desa_correccions([("album", v.clau, "nota", "d'allà")])
+        nova.crea_llista("Seva")
+        (self.desti / "Seu").mkdir()
+        (self.desti / "Seu/01 seu.mp3").write_bytes(b"seu")
+        abans, original = arbre(self.desti), (arbre(self.musica), list(self.b.con.iterdump()))
+
+        pla, n = self.afegeix(v, bach, a)
+        self.assertEqual(([m for _, m in pla.motius], pla.albums, n), (["ja hi és"], [bach, a], 2))
+        ara = arbre(self.desti)
+        self.assertEqual({k: ara[k] for k in abans}, abans)
+        self.assertEqual(set(ara) - set(abans), {k for k in original[0] if k.startswith(("Bach/", "Àlbum/"))})
+        nous = {os.path.basename(x.carpeta): x for x in nova.albums()}
+        self.assertEqual(set(nous), {"Vivaldi", "Seu", "Bach", "Àlbum"})
+        self.assertEqual(nous["Vivaldi"].nota, "d'allà")
+        self.assertTrue(os.path.isfile(nous["Bach"].caratula) and "caratules" in nous["Bach"].caratula)
+        self.assertEqual(nova.pistes([nous["Bach"]])[0].nota, "Bonica")
+        self.assertGreater(nous["Bach"].afegit, nous["Vivaldi"].afegit)  # hi entra com a nou
+        self.assertEqual([x[1] for x in nova.llistes()], ["Seva"])
+        self.assertFalse(escaner.escaneja(nova))
+        self.assertEqual((arbre(self.musica), list(self.b.con.iterdump())), original)
+        # Si els fitxers s'han tret de l'altra biblioteca, s'hi pot tornar a afegir.
+        shutil.rmtree(self.desti / "Bach")
+        self.assertEqual(self.afegeix(bach)[1], 1)
+
+    def test_afegir_xoca_amb_un_fitxer_diferent(self):
+        self.crea(self.album("Vivaldi"))
+        (self.desti / "Àlbum/Scans").mkdir(parents=True)
+        (self.desti / "Àlbum/Scans/front.jpg").write_bytes(b"y")
+        (self.desti / "Àlbum/Scans/back.jpg").write_bytes(b"x")
+        abans = arbre(self.desti)
+        pla, n = self.afegeix(self.album("Àlbum"))
+        self.assertEqual((n, pla.albums, len(pla.motius)), (0, [], 1))
+        self.assertIn("front.jpg", pla.motius[0][1])
+        self.assertEqual(arbre(self.desti), abans)
+        (self.desti / "Àlbum/Scans/front.jpg").write_bytes(b"x")  # iguals: s'aprofiten
+        self.assertEqual(self.afegeix(self.album("Àlbum"))[1], 1)
+
+    def test_cancellar_o_fallar_en_afegir_conserva_la_biblioteca(self):
+        a, v = self.album("Àlbum"), self.album("Vivaldi")
+        imatge(self.d / "x.png")
+        self.b.desa_correccions([("album", a.clau, "caratula", str(self.d / "x.png"))])
+        _, nova = self.crea(v)
+
+        def estat():
+            return (arbre(self.desti), list(nova.con.iterdump()), sorted(str(c) for c in rutes.caratules(
+                self.desti).glob("*")), sorted(c for c, _, _ in os.walk(self.desti) if rutes.SUBCARPETA not in c))
+        abans, voltes = estat(), []
+        with self.assertRaises(copia.Cancellada):
+            self.afegeix(a, atura=lambda: voltes.append(1) or len(voltes) > 6)
+        self.assertEqual(estat(), abans)
+        bo = shutil.copyfile
+        with mock.patch.object(shutil, "copyfile", side_effect=lambda *c: bo(*c) and [][0]), \
+                self.assertRaises(IndexError):
+            self.afegeix(a)
+        self.assertEqual(estat(), abans)
+
+    def test_biblioteques_que_no_valen(self):
+        _, nova = self.crea(self.album("Vivaldi"))
+        for c in (self.musica, self.musica / "Bach", self.d, self.d / "no hi és"):
+            with self.subTest(c), self.assertRaises(ValueError):
+                copia.biblioteca_valida(self.b.arrel, str(c))
+        self.assertEqual(copia.biblioteca_valida(self.b.arrel, str(rutes.dades(self.desti))), str(self.desti))
+        nova.con.execute("PRAGMA user_version=1")
+        with self.assertRaises(ValueError):
+            copia.biblioteca_valida(self.b.arrel, str(self.desti))
+        self.assertEqual(len(nova.albums()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

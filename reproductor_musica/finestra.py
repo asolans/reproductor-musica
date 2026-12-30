@@ -12,7 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from . import ajuda, esborra, escaner, rutes  # noqa: E402
+from . import ajuda, esborra, escaner, rutes, trasllat  # noqa: E402
 from .biblioteca import Biblioteca  # noqa: E402
 from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
@@ -108,6 +108,7 @@ class Finestra(Adw.ApplicationWindow):
         self._sortint = False    # tancar de debò, i no passar a miniatura
         self._posa_mida()
         self._escanejant = self._tancant = self._torna_a_escanejar = False
+        self._en_espera = []     # funcions que han d'esperar que s'aturi l'escaneig
         self._pendents = {}      # vista -> (dades, objectes tocats) encara per mostrar
         self._triats = set()     # claus dels àlbums seleccionats a la graella
         self._cel_les = {}       # caixa visible -> àlbum
@@ -174,6 +175,7 @@ class Finestra(Adw.ApplicationWindow):
         capcalera.pack_start(self.boto_ordre)
         menu = Gio.Menu()
         menu.append("Actualitza la biblioteca", "win.actualitza")
+        menu.append("Desfés l'últim canvi de carpeta", "win.desfes-trasllat")
         menu.append("Canvia la carpeta de música…", "win.tria-carpeta")
         programa = Gio.Menu()
         programa.append("Dreceres de teclat", "win.dreceres")
@@ -240,6 +242,8 @@ class Finestra(Adw.ApplicationWindow):
         self.motor.connect("error", lambda _m, text: self.avisa(text))
         self.mpris = Mpris(self)
         self.connect("close-request", self._en_tancar)
+        trasllat.recupera(biblioteca)
+        self._estat_trasllat()
         self.carrega()
         self.actualitza()
 
@@ -254,6 +258,7 @@ class Finestra(Adw.ApplicationWindow):
         for nom, funcio, tecles in (
                 ("actualitza", self.actualitza, ["F5"]),
                 ("tria-carpeta", lambda: tria_carpeta(self, self.carpeta), []),
+                ("desfes-trasllat", self._desfes_trasllat, []),
                 ("dreceres", lambda: self._ajuda(ajuda.dreceres), ["F1", "<Control>question"]),
                 ("quant-a", lambda: self._ajuda(ajuda.quant_a), []),
                 ("cerca", self._obre_cerca, ["<Control>f"]),
@@ -439,6 +444,9 @@ class Finestra(Adw.ApplicationWindow):
             return False
         self._escanejant = False
         self.progres.set_visible(False)
+        espera, self._en_espera = self._en_espera, []
+        for funcio in espera:
+            funcio()
         if canvis:
             self.carrega()
         elif not self.colleccio.albums:
@@ -482,6 +490,94 @@ class Finestra(Adw.ApplicationWindow):
             self._avis.dismiss()
         self._avis = avis
         self.avisos.add_toast(avis)
+
+    # --- Moure carpetes ---
+    def _sense_escanejar(self, funcio):
+        """L'escaneig no ha de trobar les carpetes a mig moure: si n'hi ha un en curs, s'atura abans."""
+        if self._escanejant:
+            self._torna_a_escanejar = True
+            self._en_espera.append(funcio)
+        else:
+            funcio()
+
+    def mou_albums(self, albums):
+        dialeg = Gtk.FileDialog(title="On els vols posar?" if len(albums) > 1 else "On el vols posar?",
+                                accept_label="Mou aquí", modal=True,
+                                initial_folder=Gio.File.new_for_path(os.path.dirname(albums[0].carpeta)
+                                                                     if albums[0].carpeta != self.carpeta
+                                                                     else self.carpeta))
+
+        def triada(d, resultat):
+            try:
+                desti = d.select_folder_finish(resultat).get_path()
+            except GLib.Error:
+                return  # cancel·lat
+            if desti:
+                self.proposa_trasllat(albums, desti)
+        dialeg.select_folder(self, None, triada)
+
+    def proposa_trasllat(self, albums, desti):
+        """Demana confirmació amb el detall del que es mourà i del que no."""
+        try:
+            pla = trasllat.prepara(self.carpeta, self.colleccio.albums, albums, desti)
+            desti = trasllat.carpeta_valida(self.carpeta, desti)
+        except ValueError as e:
+            self.avisa(str(e))
+            return
+
+        def linies(titol, files):
+            return [titol, *(f"• {x}" for x in files)] if files else []
+        fora = [f"{self.biblioteca.relatiu(c)}: {motiu}" for c, motiu in pla.motius]
+        d = Adw.AlertDialog(close_response="cancela", prefer_wide_layout=True)
+        if not pla.moviments:
+            d.set_heading("No es pot moure")
+            text = linies("", fora)[1:]
+            d.add_response("cancela", "Entesos")
+        else:
+            nom = "la carpeta de música" if desti == self.carpeta else f"«{self.biblioteca.relatiu(desti)}»"
+            d.set_heading(f"Vols moure {plural(len(pla.moviments), 'carpeta', 'carpetes')} a {nom}?")
+            d.set_body("Cada carpeta es mou sencera. Es conserven les correccions, les notes, les estrelles i les "
+                       "llistes. L'època i el país que surten del nom de les carpetes es tornaran a deduir.")
+            text = linies("Es mouran:", [self.biblioteca.relatiu(v) for v, _ in pla.moviments])
+            text += ([""] if fora else []) + linies("No es mouran:", fora)
+            d.add_response("cancela", "Cancel·la")
+            d.add_response("mou", "Mou")
+            d.set_response_appearance("mou", Adw.ResponseAppearance.SUGGESTED)
+            d.set_default_response("mou")
+        noms = etiqueta("\n".join(text), "caption", linies=0, margin_top=8, margin_bottom=8,
+                        margin_start=10, margin_end=10)
+        d.set_extra_child(Gtk.ScrolledWindow(child=noms, css_classes=["card"], propagate_natural_height=True,
+                                             max_content_height=220, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        d.connect("response", lambda _d, r: self._sense_escanejar(
+            lambda: self._trasllada(lambda: trasllat.mou(self.biblioteca, pla.moviments), "moguda", "mogudes"))
+            if r == "mou" else None)
+        d.present(self)
+
+    def _desfes_trasllat(self):
+        self._sense_escanejar(lambda: self._trasllada(
+            lambda: trasllat.desfes(self.biblioteca), "tornada al seu lloc", "tornades al seu lloc", False))
+
+    def _trasllada(self, accio, una, moltes, es_pot_desfer=True):
+        fets, error = accio()
+        self._estat_trasllat()
+        if fets:
+            trasllat.reubica(self.carpeta, self.colleccio.albums, self.motor.cua, fets)
+            self.motor.fitxers_moguts()
+            self._triats.clear()
+            self._compta()
+            self._desa_sessio()
+            self.filtra()
+            self._refresca_oberts()
+            self.llistes.refresca()
+            self._avisa_desfer(f"{plural(len(fets), 'carpeta ' + una, 'carpetes ' + moltes)}",
+                               self._desfes_trasllat if es_pot_desfer else None)
+            self.carrega()  # una càrrega en curs portaria els camins vells
+            self.actualitza()
+        if error:
+            self.avisa(f"No s'ha pogut moure tot. {error}")
+
+    def _estat_trasllat(self):
+        self.lookup_action("desfes-trasllat").set_enabled(bool(trasllat.ultim(self.biblioteca)))
 
     # --- Esborrar àlbums ---
     def esborra_albums(self, albums):

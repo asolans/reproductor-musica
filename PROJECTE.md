@@ -108,7 +108,7 @@ la reproducció contínua entre pistes d'un `.cue` i la fluïdesa amb col·lecci
 
 ## On som (30 de desembre de 2026)
 Fases 1, 2 i 3 acabades, incloses les **llistes automàtiques**. La fase 4 també:
-llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors**, la **valoració amb estrelles**, i es poden **esborrar àlbums**. El pas següent és
+llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors**, la **valoració amb estrelles**, i es poden **esborrar àlbums** i **canviar-los de carpeta**. El pas següent és
 fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
 
 **Últimes comprovacions**, amb una còpia de les dades i ratolí i teclat simulats:
@@ -178,7 +178,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
   (miniatures), `motor` (GStreamer), `mpris` (tecles multimèdia) i la interfície:
   `finestra`, `disc`, `llista` (vista de pistes), `llistes` (d'escolta), `filtres`, `editor`, `models`, `ginys`,
-  `esborra` (paperera), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
+  `esborra` (paperera), `trasllat` (canvis de carpeta), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
 - Si es canvia la manera de llegir els discos, cal canviar `VERSIO` a `escaner.py`. Si es
   canvien les taules, `VERSIO_ESQUEMA` a `biblioteca.py`: només s'esborren les taules
   de `_DERIVADES`, mai les que contenen feina de l'usuari.
@@ -202,6 +202,17 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
     La carpeta de música mai no hi va sencera.
   - Si en sona una pista, la música s'atura. A les llistes fetes a mà, les pistes queden com a no trobades.
   - Si alguna cosa falla, els àlbums que encara tenen àudio conserven totes les dades.
+- **Canviar de carpeta** (`trasllat.py`, «Mou a una altra carpeta…» al menú del botó dret i a la fitxa): un àlbum o uns quants.
+  - Mou la carpeta sencera, sempre dins de la carpeta de música, amb confirmació. No copia res: si la destinació és en un
+    altre disc, falla i es queda tot com estava.
+  - No es mou si a la destinació n'hi ha una amb el mateix nom, si conté altres àlbums que no s'han triat o si els
+    fitxers són solts a la carpeta de música. En un bloc, el diàleg diu quines es mouran i quines no.
+  - Es conserva tot també en els formats sense empremta: `Biblioteca.trasllada` canvia les claus `cami:` i els camins. L'època
+    i el país deduïts de les carpetes es recalculen; els corregits es mantenen. El que sona no es talla.
+  - Per desfer-ho, l'avís o «Desfés l'últim canvi de carpeta» al menú principal, que també val després de tancar el
+    programa (`config`: `ultim_trasllat`). Només se'n recorda l'últim.
+  - Abans de cada carpeta s'anota el pas a `config` (`trasllat`). Si s'interromp a mitges, `trasllat.recupera` ho acaba en obrir.
+  - Si hi ha un escaneig en curs, s'atura abans de moure res (`_sense_escanejar`).
 - **Notes:** per àlbum i per pista, com un camp més de `correccio`. Es cerquen i es filtren;
   «Torna a les dades llegides» no les esborra, i tampoc les etiquetes.
 - **Llistes d'escolta:** `llista` i `llista_pista`. Cada posició desa la clau de l'àudio i un
@@ -246,13 +257,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Totes les dades dins de la carpeta de música, amb camins relatius.
 - [x] Fase 4, primera part: llançador d'escriptori amb icona.
 - [x] Fase 4, segona part: menús amb el botó dret, reprendre on eres, mida de la finestra, dreceres i «Quant a».
-- [ ] Possible millora: **recol·locar les carpetes dels CD des del programa**, un a un o per blocs
-  (una carpeta amb tot el que té a dins), i que els camins s'actualitzin a la biblioteca.
-  - Mou carpetes de lloc dins de la carpeta de música; el contingut dels fitxers no es toca.
-  - Ara, si es mouen a mà, els FLAC amb empremta conserven correccions, notes i llistes, però els altres formats
-    les perden, perquè van lligades al camí. Fent-ho des del programa, s'hi actualitzarien les claus `cami:`.
-  - Cal preveure: no sobreescriure mai una carpeta que ja existeixi, poder-ho desfer, què passa si
-    s'interromp a mitges o si sona una pista del disc, i que l'època i el país es dedueixen de les carpetes.
+- [x] Prestació: **recol·locar les carpetes dels CD** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **esborrar àlbums de la col·lecció** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **filtre per compositors** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **mode miniatura en tancar la finestra** (30 de desembre de 2026). El comportament és a «Com funciona».

@@ -1,7 +1,10 @@
 """Proves de les correccions, la cerca, l'ordre i el model de llista."""
+import json
+import os
 import shutil
 import sqlite3
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import test_nucli  # el seu Escaner prepara un àlbum de prova amb dos CD
@@ -10,7 +13,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from reproductor_musica import esborra, escaner, rutes  # noqa: E402
+from reproductor_musica import esborra, escaner, rutes, trasllat  # noqa: E402
 from reproductor_musica.biblioteca import Album, Biblioteca, Pista  # noqa: E402
 from reproductor_musica.categories import descriu_regles, ordena  # noqa: E402
 from reproductor_musica.colleccio import (  # noqa: E402
@@ -330,6 +333,136 @@ class Esborrar(Colleccions):
         with mock.patch.object(esborra, "Gio", Gio):
             self.assertEqual(esborra.a_la_paperera(pla), "Aquest disc no té paperera")
         self.assertFalse(esborra.falten(self.a))
+
+
+class Moure(Colleccions):
+    locals().update({n: None for n in dir(Colleccions) if n.startswith("test_")})
+
+    def setUp(self):
+        super().setUp()
+        # Sense empremta, les dades van lligades al camí: és el cas delicat.
+        for n in (1, 2):
+            f = self.musica / "Àlbum" / f"CD {n}" / f"so{n}.flac"
+            dades = bytearray(f.read_bytes())
+            dades[26:42] = bytes(16)
+            f.write_bytes(dades)
+        (self.musica / "Àlbum" / "llibret.pdf").write_bytes(b"x")
+        (self.musica / "Itàlia" / "Barroc").mkdir(parents=True)
+        self.llegeix()
+        self.assertTrue(self.a.clau.startswith("cami:Àlbum/CD 1/"))
+        with self.b.con as con:
+            con.execute("UPDATE incorporacio SET data=1000")
+        self.aplica(canvis_estrelles([self.a], 5) + canvi_nota("pista", self.a.pistes[2], "Meva"))
+        self.b.crea_llista("L", contingut(self.a.pistes[1:2]))
+        self.b.desa_config("cua", f'["{self.a.pistes[0].clau}", "md5:1#0"]')
+
+    def pla(self, desti, albums=None):
+        return trasllat.prepara(str(self.musica), self.c.albums, albums or self.c.albums, str(self.musica / desti))
+
+    def estat(self):
+        """Tot el que depèn dels camins, tal com és a la base de dades."""
+        return {t: [tuple(f) for f in self.b.con.execute(f"SELECT * FROM {t} ORDER BY 1,2,3" if t != "incorporacio"
+                                                         else "SELECT * FROM incorporacio")]
+                for t in ("correccio", "incorporacio", "llista_pista", "pista", "album")}
+
+    def comprova(self, carpeta):
+        self.assertEqual(self.a.carpeta, str(self.musica / carpeta))
+        self.assertEqual((self.a.estrelles, self.a.pistes[2].nota, self.a.afegit), ("5", "Meva", 1000))
+        self.assertTrue(all(Path(p.fitxer).is_file() for p in self.a.pistes))
+        self.assertTrue(Path(self.a.caratula).is_file() and Path(self.a.llibrets[0]).is_file())
+        [(clau, _)] = self.b.contingut_llista(1)
+        self.assertEqual(clau, self.a.pistes[1].clau)
+        self.assertEqual(json.loads(self.b.config("cua")), [self.a.pistes[0].clau, "md5:1#0"])
+
+    def test_mou_i_desfa(self):
+        abans, vells = self.estat(), [p for p in self.a.pistes]
+        pla = self.pla("Itàlia/Barroc")
+        self.assertEqual(pla.motius, [])
+        fets, error = trasllat.mou(self.b, pla.moviments)
+        self.assertEqual((len(fets), error), (1, None))
+        trasllat.reubica(str(self.musica), self.c.albums, vells, fets)
+        self.comprova("Itàlia/Barroc/Àlbum")  # abans de rellegir res
+        en_memoria = [(p.fitxer, p.clau) for p in self.a.pistes]
+        self.llegeix()
+        self.comprova("Itàlia/Barroc/Àlbum")
+        self.assertEqual([(p.fitxer, p.clau) for p in self.a.pistes], en_memoria)
+        self.assertEqual((self.a.pais, self.a.epoca), ("Itàlia", "Barroc"))
+        self.assertEqual(len(trasllat.ultim(self.b)), 1)
+        fets, error = trasllat.desfes(self.b)
+        self.assertEqual((len(fets), error, trasllat.ultim(self.b)), (1, None, []))
+        self.llegeix()
+        self.comprova("Àlbum")
+        self.assertEqual(self.a.pais, "")
+        for t in ("correccio", "incorporacio", "llista_pista"):
+            self.assertEqual(self.estat()[t], abans[t])
+
+    def test_interromput_es_recupera(self):
+        [(vell, nou)] = self.pla("Itàlia").moviments
+        with mock.patch.object(Biblioteca, "trasllada", side_effect=KeyboardInterrupt), \
+                mock.patch.object(trasllat.os, "rename", side_effect=[os.rename(vell, nou), None]), \
+                mock.patch.object(trasllat, "_obstacle", return_value=None), \
+                mock.patch.object(Biblioteca, "treu_config"), self.assertRaises(KeyboardInterrupt):
+            trasllat.mou(self.b, [(vell, nou)])
+        self.assertTrue(self.b.config("trasllat"))  # com si s'hagués anat el corrent
+        trasllat.recupera(self.b)
+        self.assertIsNone(self.b.config("trasllat"))
+        self.llegeix()
+        self.comprova("Itàlia/Àlbum")
+        self.assertEqual(trasllat.ultim(self.b), [(vell, nou)])
+        # Interromput abans de moure res
+        self.b.desa_config("trasllat", '["Itàlia/Àlbum", "Un altre", []]')
+        abans = self.estat()
+        trasllat.recupera(self.b)
+        self.assertEqual((self.estat(), self.b.config("trasllat")), (abans, None))
+
+    def test_si_falla_la_base_de_dades_torna_al_seu_lloc(self):
+        abans = self.estat()
+        with mock.patch.object(Biblioteca, "trasllada", side_effect=sqlite3.OperationalError("plena")):
+            fets, error = trasllat.mou(self.b, self.pla("Itàlia").moviments)
+        self.assertEqual((fets, error), ([], "«Àlbum»: plena"))
+        self.assertTrue((self.musica / "Àlbum").is_dir())
+        self.assertEqual((self.estat(), self.b.config("trasllat")), (abans, None))
+
+    def test_mai_no_sobreescriu(self):
+        (self.musica / "Itàlia" / "Àlbum").mkdir()  # buida: rename la substituiria
+        self.assertEqual(self.pla("Itàlia").moviments, [])
+        fets, error = trasllat.mou(self.b, [(str(self.musica / "Àlbum"), str(self.musica / "Itàlia" / "Àlbum"))])
+        self.assertEqual(fets, [])
+        self.assertIn("ja n'hi ha una", error)
+        self.assertIsNone(self.b.config("trasllat"))
+
+    def test_destinacions_dolentes(self):
+        self.assertEqual(self.pla("").motius[0][1], "ja hi és")
+        self.assertEqual(self.pla("Àlbum/Scans").motius[0][1], "la destinació és a dins seu")
+        (self.musica / ".amagada").mkdir()
+        for d in ("..", "_reproductor-musica", ".amagada"):
+            with self.subTest(d), self.assertRaises(ValueError):
+                self.pla(d)
+
+    def test_blocs(self):
+        base = self.musica / "Àlbum"
+        shutil.copytree(base, self.musica / "B")
+        shutil.copytree(base / "CD 1", base / "Bonus")
+        shutil.copytree(base, self.musica / "Espanya" / "B")
+        self.llegeix_tots()
+        per = {os.path.relpath(a.carpeta, self.musica): a for a in self.c.albums}
+        self.assertEqual(self.pla("Itàlia", [per["Àlbum"]]).motius[0][1], "també hi ha «Disc de prova»")
+        pla = self.pla("Itàlia")
+        curts = [os.path.relpath(v, self.musica) for v, _ in pla.moviments]
+        self.assertEqual(curts, ["B", "Àlbum"])
+        self.assertEqual([m for _, m in pla.motius], ["n'hi ha dues amb el mateix nom"])
+        fets, error = trasllat.mou(self.b, pla.moviments)
+        self.assertEqual((len(fets), error), (2, None))
+        self.llegeix_tots()
+        self.assertEqual({os.path.relpath(a.carpeta, self.musica) for a in self.c.albums},
+                         {"Itàlia/B", "Itàlia/Àlbum", "Itàlia/Àlbum/Bonus", "Espanya/B", "Espanya/B/Bonus"})
+        # Si una no pot tornar, les altres sí, i es pot tornar a provar.
+        (self.musica / "B").mkdir()
+        fets, error = trasllat.desfes(self.b)
+        self.assertEqual((len(fets), len(trasllat.ultim(self.b))), (1, 1))
+        self.assertIn("«B»", error)
+        (self.musica / "B").rmdir()
+        self.assertEqual((len(trasllat.desfes(self.b)[0]), trasllat.ultim(self.b)), (1, []))
 
 
 class Ordre(unittest.TestCase):

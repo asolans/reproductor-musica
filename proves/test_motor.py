@@ -57,6 +57,27 @@ class ProvaMotor(unittest.TestCase):
             GLib.source_remove(limit)
         self.assertTrue(ok, f"temps esgotat: índex {self.m.index}, estat {self.m.estat}")
 
+    def test_moure_el_que_sona(self):
+        """El fitxer obert continua sonant, i després es torna a obrir pel camí nou."""
+        vell = Path(self.dir.name) / "moure.flac"
+        nou = vell.with_name("mogut.flac")
+        fes_flac(vell, 4)
+        p = [Pista(1, "u", str(vell), S, 0, S), Pista(2, "dos", str(vell), 3 * S, S, None)]
+        errors = []
+        self.m.connect("error", lambda _m, e: errors.append(e))
+        self.m.reprodueix(p)
+        self.espera(lambda: self.m.posicio() > S // 5)
+        vell.rename(nou)
+        for x in p:
+            x.fitxer = str(nou)
+        self.m.fitxers_moguts()
+        self.m.seguent()
+        self.espera(lambda: self.m.index == 1 and self.m.posicio() > S // 5)
+        self.m.atura()
+        self.m.commuta()
+        self.espera(lambda: self.m.posicio() > S // 5)
+        self.assertEqual((errors, self.m.estat), ([], SONANT))
+
     def test_treu_de_la_cua(self):
         a, b = self.f
         self.m.cua, self.m.index = list(self.cua), 3

@@ -179,6 +179,10 @@ class Biblioteca:
         with self.con:
             self.con.execute("INSERT OR REPLACE INTO config VALUES(?,?)", (clau, str(valor)))
 
+    def treu_config(self, clau):
+        with self.con:
+            self.con.execute("DELETE FROM config WHERE clau=?", (clau,))
+
     # Escriptura (escàner)
     def signatures(self):
         return {self.absolut(c): s for c, s in self.con.execute("SELECT cami, signatura FROM carpeta")}
@@ -268,6 +272,49 @@ class Biblioteca:
             cami = self.absolut(valor)
             if os.path.dirname(cami) == str(rutes.caratules(self.arrel)) and os.path.isfile(cami):
                 os.remove(cami)
+
+    def trasllada(self, vell, nou, ultim):
+        """La carpeta «vell» ara és «nou»: en canvia els camins i les claus que en depenen.
+
+        Tot en una sola transacció, amb les dades per desfer-ho (ultim) i la fi de l'anotació.
+        """
+        v, n = self.relatiu(vell), self.relatiu(nou)
+
+        def dins(camp, prefix):
+            """Condició que fa servir els índexs: «0» és el caràcter que va després de «/»."""
+            return f"{camp}>=? AND {camp}<?", (prefix + "/", prefix + "0")
+
+        def canvia(taula, camp, abans, despres, on="1", valors=()):
+            condicio, limits = dins(camp, abans)
+            c.execute(f"UPDATE {taula} SET {camp}=?||substr({camp},?) WHERE {condicio} AND {on}",
+                      (despres, len(abans) + 1, *limits, *valors))
+        kv, kn = f"cami:{v}", f"cami:{n}"
+        with self.con as c:
+            # Restes d'uns fitxers que eren al lloc nou i ja no hi són: no s'han de barrejar.
+            for taula, on in (("correccio", "ambit='album' AND "), ("correccio", "ambit='pista' AND "),
+                              ("incorporacio", "")):
+                condicio, limits = dins("clau", kn)
+                c.execute(f"DELETE FROM {taula} WHERE {on}{condicio}", limits)
+            canvia("correccio", "clau", kv, kn, "ambit='album'")
+            canvia("correccio", "clau", kv, kn, "ambit='pista'")
+            for taula in ("incorporacio", "llista_pista", "album", "pista"):
+                canvia(taula, "clau", kv, kn)
+            condicio, limits = dins("cami", v)
+            for cami, signatura in c.execute(
+                    f"SELECT cami,signatura FROM carpeta WHERE cami=? OR {condicio}", (v, *limits)).fetchall():
+                desti = n + cami[len(v):]
+                c.execute("INSERT OR REPLACE INTO carpeta VALUES(?,?)", (desti, signatura))
+                for i, llibrets in c.execute("SELECT id,llibrets FROM album WHERE carpeta=?", (cami,)).fetchall():
+                    nous = [n + x[len(v):] if x.startswith(v + "/") else x for x in json.loads(llibrets)]
+                    c.execute("UPDATE album SET carpeta=?,llibrets=? WHERE id=?", (desti, json.dumps(nous), i))
+                    canvia("album", "caratula", v, n, "id=?", (i,))
+                    canvia("pista", "fitxer", v, n, "disc_id IN (SELECT id FROM disc WHERE album_id=?)", (i,))
+                c.execute("DELETE FROM carpeta WHERE cami=?", (cami,))
+            cua = json.loads(self.config("cua", "[]"))
+            c.execute("INSERT OR REPLACE INTO config VALUES('cua',?)", (json.dumps(
+                [kn + k[len(kv):] if k.startswith(kv + "/") else k for k in cua]),))
+            c.execute("INSERT OR REPLACE INTO config VALUES('ultim_trasllat',?)", (json.dumps(ultim),))
+            c.execute("DELETE FROM config WHERE clau='trasllat'")
 
     def _desa_caratula(self, cami):
         """Copia la imatge triada amb les dades: l'original es pot moure o ser fora de la música."""

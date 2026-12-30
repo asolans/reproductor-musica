@@ -81,6 +81,13 @@ class Motor(GObject.Object):
         if encadenat and estat != ATURAT:
             self._ves(self.index, dins, estat)  # el fitxer següent ja estava preparat: es refà
 
+    def fitxers_moguts(self):
+        """Cal cridar-la quan s'ha canviat el camí de pistes de la cua. El que sona no es talla."""
+        if self._encadenats and self.estat != ATURAT:
+            self._ves(self.index, self.posicio(), self.estat)  # el següent s'havia preparat amb el camí vell
+        elif self._fitxer and self.pista:
+            self._fitxer = self.pista.fitxer
+
     def commuta(self):
         if self.estat == SONANT:
             self._posa_estat(PAUSA)

@@ -46,6 +46,9 @@ class Filtres(Adw.WrapBox):
         compte = self._recompte(camp)
         noms = ordena(camp, set(compte) | self.triats[camp])
         caselles = []
+        treu = Gtk.Button(label="Treu aquest filtre", sensitive=bool(self.triats[camp]))
+        treu.add_css_class("flat")
+        treu.connect("clicked", self._treu, boto, camp)
         for v in noms:
             linia = Gtk.Box(spacing=12)
             linia.append(etiqueta(nom_valor(camp, v), *(() if v else ("dim-label",)),
@@ -54,6 +57,7 @@ class Filtres(Adw.WrapBox):
             c = Gtk.CheckButton(child=linia, active=v in self.triats[camp])
             linia.set_hexpand(True)
             c.connect("toggled", self._tria, camp, v)
+            c.connect("toggled", lambda *_: treu.set_sensitive(bool(self.triats[camp])))
             caixa.append(c)
             caselles.append((c, normalitza(nom_valor(camp, v))))
         if not noms:
@@ -61,6 +65,7 @@ class Filtres(Adw.WrapBox):
         cos = Gtk.ScrolledWindow(
             child=caixa, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
             propagate_natural_width=True, max_content_height=420, min_content_width=220)
+        dins, cos = cos, Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         if len(noms) > AMB_CERCA:
             cerca = Gtk.SearchEntry(placeholder_text="Filtra")
 
@@ -69,14 +74,21 @@ class Filtres(Adw.WrapBox):
                 for c, nom in caselles:
                     c.set_visible(all(p in nom for p in paraules))
             cerca.connect("search-changed", filtra)
-            cos.set_size_request(320, 420)  # fixa: si no, el desplegable s'encongiria en escriure
-            dins, cos = cos, Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            dins.set_size_request(320, 420)  # fixa: si no, el desplegable s'encongiria en escriure
             cos.append(cerca)
-            cos.append(dins)
+        cos.append(dins)
+        if noms:
+            cos.append(treu)
         boto.set_popover(Gtk.Popover(child=cos))
 
     def _tria(self, casella, camp, valor):
         (self.triats[camp].add if casella.get_active() else self.triats[camp].discard)(valor)
+        self._canviat()
+
+    def _treu(self, _b, boto, camp):
+        """Buida una sola categoria. Tanca el desplegable: en tornar-lo a obrir, els recomptes són nous."""
+        boto.popdown()
+        self.triats[camp].clear()
         self._canviat()
 
     def _commuta_notes(self, boto):

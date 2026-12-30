@@ -197,6 +197,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   de complir totes; de les etiquetes, també totes.
   - **Compositor:** mira el de cada pista, no el resum de l'àlbum. A la vista de pistes i a les llistes
     automàtiques només surten les del compositor triat; el recompte és d'àlbums.
+  - Cada desplegable té a baix «Treu aquest filtre», que en buida només la categoria i es tanca. «Treu els filtres», a la barra, els buida tots.
   - A partir de 13 valors, qualsevol desplegable té un camp de cerca (`AMB_CERCA`).
 - **Estrelles:** d'1 a 5 per àlbum, desades com a camp propi de `correccio` (`estrelles`, text). Es posen a la fitxa o
   amb «Valora…» al menú del botó dret, també a uns quants àlbums alhora. Clicar la valoració actual la treu. Es veuen a la
@@ -271,6 +272,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **mode miniatura en tancar la finestra** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **valorar els àlbums amb estrelles** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **ordenar i filtrar els àlbums per la seva valoració** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **treure un filtre des del seu desplegable** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

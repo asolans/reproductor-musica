@@ -196,6 +196,10 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
 - **Classificació:** època, país i gènere (categories fixes) i etiquetes lliures, per àlbum.
   L'època i el país es dedueixen de les carpetes («Itàlia», «Romanticisme»…) i es poden
   corregir. Les llistes de noms coneguts són a `categories.py`.
+- **Nombre de CD:** a l'esquerra de la capçalera. Amb una cerca o filtres, «12 de 340 CD»; a «Llistes», sempre el total.
+  - Un àlbum de dos discos compta com a dos; un sense número de disc, com a un. Amb filtres se sumen tots els CD dels
+    àlbums que es mostren, encara que la cerca només encerti pistes d'un dels discos.
+  - `Biblioteca.albums` ja porta els CD de cada àlbum (`Album.cd`): en filtrar només se sumen, sense tornar a la base de dades.
 - **Filtres:** dins d'una categoria val qualsevol dels valors triats; entre categories s'han
   de complir totes; de les etiquetes, també totes.
   - **Compositor:** mira el de cada pista, no el resum de l'àlbum. A la vista de pistes i a les llistes
@@ -303,6 +307,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **botó «Treu tots els filtres» sempre a la barra** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **crear una biblioteca nova amb una còpia d'uns àlbums** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **afegir els àlbums seleccionats a una altra biblioteca** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **nombre de CD a la finestra principal**, total i filtrat (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

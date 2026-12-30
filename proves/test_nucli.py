@@ -91,7 +91,7 @@ class Escaner(unittest.TestCase):
     def test_album(self):
         self.assertTrue(escaner.escaneja(self.b))
         [a] = self.b.albums()
-        self.assertEqual((a.titol, a.director), ("Disc de prova", "Una Altra"))
+        self.assertEqual((a.titol, a.director, a.cd), ("Disc de prova", "Una Altra", 2))
         self.assertTrue(a.caratula.endswith("front.jpg"))
         ps = self.b.pistes([a])
         self.assertEqual([(p.disc, p.numero, p.moviment) for p in ps],

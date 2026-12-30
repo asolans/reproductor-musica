@@ -181,6 +181,8 @@ class Finestra(Adw.ApplicationWindow):
         self.boto_ordre = Gtk.MenuButton(icon_name="view-sort-descending-symbolic",
                                          menu_model=menu_ordre, tooltip_text="Ordre dels àlbums")
         capcalera.pack_start(self.boto_ordre)
+        self.quants_cd = Gtk.Label(visible=False, margin_start=6, css_classes=["dim-label", "numeric"])
+        capcalera.pack_start(self.quants_cd)
         menu = Gio.Menu()
         menu.append("Actualitza la biblioteca", "win.actualitza")
         menu.append("Desfés l'últim canvi de carpeta", "win.desfes-trasllat")
@@ -378,7 +380,10 @@ class Finestra(Adw.ApplicationWindow):
             return
         albums, pistes = self.colleccio.cerca(self.entrada.get_text(), *self.llista.ordre,
                                               self.filtres.triats)
-        self.filtres.desa.set_visible(bool(self.entrada.get_text().strip()) or any(self.filtres.triats.values()))
+        filtrat = bool(self.entrada.get_text().strip()) or any(self.filtres.triats.values())
+        self.filtres.desa.set_visible(filtrat)
+        # A «Llistes» no es veuen ni la cerca ni els filtres: s'hi mostra el total.
+        self._mostra_quants_cd(albums if filtrat and self.vistes.get_visible_child() is not self.llistes else None)
         albums = ordena_albums(albums, self._ordre, self._invers)
         for nom, dades in (("albums", albums), ("pistes", pistes)):
             _, abans = self._pendents.get(nom, (None, set()))
@@ -393,6 +398,18 @@ class Finestra(Adw.ApplicationWindow):
         else:
             hi_ha = albums or self.vistes.get_visible_child() is self.llistes
             self.pila.set_visible_child_name("vistes" if hi_ha else "res")
+
+    def _mostra_quants_cd(self, filtrats=None):
+        tots = self.colleccio.albums
+        total = plural(sum(a.cd for a in tots), "CD", "CD")
+        text = f"La col·lecció té {total} en {plural(len(tots), 'àlbum', 'àlbums')}"
+        if filtrats is not None:
+            cd = sum(a.cd for a in filtrats)
+            total = f"{cd:,} de ".replace(",", ".") + total
+            text = f"A la vista: {plural(cd, 'CD', 'CD')} en {plural(len(filtrats), 'àlbum', 'àlbums')}\n{text}"
+        self.quants_cd.set_label(total)
+        self.quants_cd.set_tooltip_text(text)
+        self.quants_cd.set_visible(bool(tots))
 
     def _canvi_ordre(self, accio, clau):
         if clau:

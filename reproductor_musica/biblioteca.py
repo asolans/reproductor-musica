@@ -117,6 +117,7 @@ class Album:
     estrelles: str = ""                         # d'"1" a "5"; buit: sense valorar
     afegit: int = 0                             # segons des de 1970
     id: int = 0
+    cd: int = 0                                 # quants discos té
     clau: str = ""
     corregits: tuple = ()
     pistes: list | None = None                  # es carreguen quan calen
@@ -425,7 +426,8 @@ class Biblioteca:
         files = self.con.execute(
             "SELECT id,clau,carpeta,titol,compositor,interpret,director,data,genere,epoca,pais,caratula,"
             "incrustada,llibrets,COALESCE((SELECT i.data FROM incorporacio i "
-            "WHERE i.clau=album.clau),0) AS afegit FROM album" + filtre)
+            "WHERE i.clau=album.clau),0) AS afegit,"
+            "(SELECT COUNT(*) FROM disc WHERE album_id=album.id) AS cd FROM album" + filtre)
         albums = [Album(**{**dict(f), "carpeta": self.absolut(f["carpeta"]),
                            "caratula": self.absolut(f["caratula"]),
                            "llibrets": [self.absolut(x) for x in json.loads(f["llibrets"])],

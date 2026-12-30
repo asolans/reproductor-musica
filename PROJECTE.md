@@ -183,7 +183,8 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
     provar-los, posar l'etiqueta `vX.Y` i crear la *release* a GitHub.
   - Per provar-los, cal copiar `proves/` fora del projecte i posar el codi del paquet a `PYTHONPATH`: si no, `test_nucli` hi
     afegeix la carpeta del projecte i es prova el codi d'aquí. Amb el Flatpak, en una sessió amagada no es carreguen imatges.
-  - Versions: 0.9 i 0.10 (30 de desembre de 2026). La 0.10 hi afegeix les còpies a una altra biblioteca i els canvis dels filtres.
+  - Versions: 0.9, 0.10 i 0.11 (30 de desembre de 2026). La 0.10 hi afegeix les còpies a una altra biblioteca i els canvis dels filtres.
+    La 0.11, el nombre de CD a la capçalera i la correcció de la comparació de fitxers en afegir àlbums a una altra biblioteca.
 - La versió és a `__init__.py`, i les dreceres que es mostren, a `ajuda.py`.
 - Mòduls a `reproductor_musica/`: `rutes` (on és cada cosa), `inici` (tria de la carpeta), `cue` (lector de `.cue`), `obres` (agrupació), `escaner`,
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`

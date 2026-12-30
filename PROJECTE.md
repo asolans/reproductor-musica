@@ -181,6 +181,9 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
     Les proves també passen a dins. En canviar d'entorn, cal tornar-les a passar.
   - Per a una versió nova: canviar `__init__.py`, el `metainfo.xml` i els noms dels fitxers al `README`; fer els paquets,
     provar-los, posar l'etiqueta `vX.Y` i crear la *release* a GitHub.
+  - Per provar-los, cal copiar `proves/` fora del projecte i posar el codi del paquet a `PYTHONPATH`: si no, `test_nucli` hi
+    afegeix la carpeta del projecte i es prova el codi d'aquí. Amb el Flatpak, en una sessió amagada no es carreguen imatges.
+  - Versions: 0.9 i 0.10 (30 de desembre de 2026). La 0.10 hi afegeix les còpies a una altra biblioteca i els canvis dels filtres.
 - La versió és a `__init__.py`, i les dreceres que es mostren, a `ajuda.py`.
 - Mòduls a `reproductor_musica/`: `rutes` (on és cada cosa), `inici` (tria de la carpeta), `cue` (lector de `.cue`), `obres` (agrupació), `escaner`,
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`

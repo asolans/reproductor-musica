@@ -201,6 +201,13 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   - Un àlbum de dos discos compta com a dos; un sense número de disc, com a un. Amb filtres se sumen tots els CD dels
     àlbums que es mostren, encara que la cerca només encerti pistes d'un dels discos.
   - `Biblioteca.albums` ja porta els CD de cada àlbum (`Album.cd`): en filtrar només se sumen, sense tornar a la base de dades.
+- **Clàssica i popular:** el commutador «Tot / Clàssica / Popular», a l'esquerra dels filtres, i Ctrl+1, Ctrl+2 i Ctrl+3.
+  - És popular l'àlbum amb l'època «Popular» (`categories.POPULAR`, sense mirar majúscules); la resta és clàssica, també la que no té època.
+  - Es combina amb la cerca i els altres filtres, i els recomptes en depenen. «Treu tots els filtres» no el toca. Es recorda en tancar (`config`: `ambit`).
+  - Per dins és un filtre més (`ambit`): si es desa una llista automàtica, hi queda. Les llistes no canvien amb el commutador.
+  - En obrir els filtres d'una llista, el commutador es posa com quan es va desar. En clicar una pastilla de la fitxa d'un disc que
+    no hi sortiria, passa a «Tot».
+  - L'editor proposa «Popular» com a època, però no es dedueix del nom de les carpetes.
 - **Filtres:** dins d'una categoria val qualsevol dels valors triats; entre categories s'han
   de complir totes; de les etiquetes, també totes.
   - **Compositor:** mira el de cada pista, no el resum de l'àlbum. A la vista de pistes i a les llistes
@@ -311,6 +318,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **crear una biblioteca nova amb una còpia d'uns àlbums** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **afegir els àlbums seleccionats a una altra biblioteca** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **nombre de CD a la finestra principal**, total i filtrat (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **commutador entre clàssica i popular** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

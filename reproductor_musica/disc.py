@@ -86,7 +86,7 @@ class PaginaDisc(Adw.NavigationPage):
             for v in filter(None, valors(album, camp)):
                 b = Gtk.Button(child=etiqueta(v, max_width_chars=26), tooltip_text="Mostra els àlbums semblants")
                 b.add_css_class("pastilla")
-                b.connect("clicked", lambda _b, c=camp, x=v: self.finestra.filtra_per(c, x))
+                b.connect("clicked", lambda _b, c=camp, x=v: self.finestra.filtra_per(c, x, self.album))
                 pastilles.append(b)
         if pastilles.get_first_child():
             fitxa.append(pastilles)

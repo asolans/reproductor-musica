@@ -2,7 +2,7 @@
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from .biblioteca import CAMPS_PROPIS
-from .categories import EPOQUES, PAISOS, ajunta, ordena, separa
+from .categories import EPOQUES, PAISOS, POPULAR, ajunta, ordena, separa
 from .colleccio import canvi_nota, canvis_album, canvis_etiquetes, canvis_pistes, restaura
 from .ginys import Imatge, etiqueta, plural
 from .text import normalitza
@@ -10,7 +10,7 @@ from .text import normalitza
 _CAMPS_ALBUM = (("titol", "Títol"), ("compositor", "Compositor"), ("interpret", "Intèrprets"),
                 ("director", "Direcció"), ("data", "Any"))
 _CLASSIFICACIO = (("epoca", "Època"), ("pais", "País"), ("genere", "Gènere"))
-_AMB_LLISTA = {"compositor": (), "epoca": EPOQUES, "pais": PAISOS, "genere": (), "etiquetes": ()}
+_AMB_LLISTA = {"compositor": (), "epoca": (*EPOQUES, POPULAR), "pais": PAISOS, "genere": (), "etiquetes": ()}
 
 
 def boto_valors(fila, camp, colleccio, afegeix=False):

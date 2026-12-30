@@ -11,6 +11,7 @@ sense haver de partir el disc. La interfície és en català.
 - Mostra la música en una graella de caràtules o en una llista de pistes que es pot ordenar.
 - Reprodueix seguit els discos en un sol fitxer amb `.cue` i en mostra cada pista per separat.
 - Permet corregir les dades dels àlbums i les pistes, i afegir-hi notes, etiquetes i estrelles.
+- Salta de la música clàssica a la popular, o les mostra juntes, amb un sol clic.
 - Filtra per compositor, època, país, gènere, etiquetes i valoració.
 - Ordena els àlbums per compositor, títol, intèrprets, any, valoració o data d'incorporació.
 - Té llistes d'escolta fetes a mà i llistes automàtiques, que s'omplen soles segons uns filtres.

@@ -17,7 +17,7 @@ from . import ajuda, copia, esborra, escaner, rutes, trasllat  # noqa: E402
 from .biblioteca import Biblioteca  # noqa: E402
 from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
-from .categories import estrelles  # noqa: E402
+from .categories import AMBITS, compleix, estrelles  # noqa: E402
 from .colleccio import (  # noqa: E402
     ORDRES_ALBUM, Colleccio, canvis_estrelles, carrega_pistes, interval, ordena_albums)
 from .disc import PaginaDisc  # noqa: E402
@@ -144,8 +144,8 @@ class Finestra(Adw.ApplicationWindow):
 
         self.pila = Gtk.Stack()
         self.pila.add_named(self.vistes, "vistes")
-        self.pila.add_named(Adw.StatusPage(icon_name="system-search-symbolic", title="Cap resultat",
-                                           description="Prova-ho amb menys paraules o menys filtres"), "res")
+        self.res = Adw.StatusPage(icon_name="system-search-symbolic", title="Cap resultat")
+        self.pila.add_named(self.res, "res")
         self.buit = Adw.StatusPage(icon_name=GENERICA)
         tria = Gtk.Button(label="Canvia la carpeta de música", halign=Gtk.Align.CENTER,
                           action_name="win.tria-carpeta")
@@ -212,8 +212,9 @@ class Finestra(Adw.ApplicationWindow):
         self.seleccio.connect("toggled", lambda *_: self._mode_seleccio())
         capcalera.pack_end(self.seleccio)
         self.filtres = Filtres(lambda camp: self.colleccio.recompte(
-            camp, self.entrada.get_text(), self.filtres.triats))
-        self.filtres.connect("canvi", lambda *_: self.filtra())
+            camp, self.entrada.get_text(), self.filtres.triats), self.biblioteca.config("ambit", ""))
+        self._ambit = self.filtres.triats["ambit"]
+        self.filtres.connect("canvi", lambda *_: self._canvi_filtres())
         self.filtres.connect("desa", lambda *_: TriaLlista(self, [], self.regles()).present(self))
         self.progres = Gtk.ProgressBar(visible=False)
         self.progres.add_css_class("osd")
@@ -274,6 +275,9 @@ class Finestra(Adw.ApplicationWindow):
                 ("dreceres", lambda: self._ajuda(ajuda.dreceres), ["F1", "<Control>question"]),
                 ("quant-a", lambda: self._ajuda(ajuda.quant_a), []),
                 ("cerca", self._obre_cerca, ["<Control>f"]),
+                ("tot", lambda: self._salta_ambit("tot"), ["<Control>1", "<Control>KP_1"]),
+                ("classica", lambda: self._salta_ambit("classica"), ["<Control>2", "<Control>KP_2"]),
+                ("popular", lambda: self._salta_ambit("popular"), ["<Control>3", "<Control>KP_3"]),
                 ("edita", self._edita, ["<Control>e"]),
                 ("nota", self._nota_actual, ["<Control>n"]),
                 ("nota-seleccio", self._nota_seleccio, []),
@@ -375,6 +379,23 @@ class Finestra(Adw.ApplicationWindow):
                 self.carrega_album(a)
         return [p for a in albums for p in a.pistes]
 
+    def _canvi_filtres(self):
+        ambit = self.filtres.triats["ambit"]
+        canvia, self._ambit = ambit != self._ambit, set(ambit)
+        if canvia:
+            self.biblioteca.desa_config("ambit", next(iter(ambit), ""))
+        self.filtra()
+        if canvia:  # és una altra música: es comença per dalt
+            self.graella.get_vadjustment().set_value(0)
+            self.llista.get_vadjustment().set_value(0)
+
+    def _salta_ambit(self, clau):
+        """Des del teclat: mostra la biblioteca amb tota la música, la clàssica o la popular."""
+        self.navegacio.pop_to_page(self.inici)
+        if self.vistes.get_visible_child() is self.llistes:
+            self.vistes.set_visible_child_name("albums")
+        self.filtres.posa_ambit(clau)
+
     def filtra(self, tocades=()):
         if self._aplicant:
             return
@@ -389,7 +410,11 @@ class Finestra(Adw.ApplicationWindow):
             _, abans = self._pendents.get(nom, (None, set()))
             self._pendents[nom] = dades, abans | set(tocades)
         self._omple_vista()
-        quants = plural(len(self.colleccio.albums), "àlbum", "àlbums")
+        ambit = {"ambit": self.filtres.triats["ambit"]}
+        quants = plural(sum(compleix(a, ambit) for a in self.colleccio.albums), "àlbum", "àlbums")
+        nom = next((n.lower() for clau, n in AMBITS if clau in ambit["ambit"]), None)
+        self.res.set_description("Prova-ho amb menys paraules o menys filtres" + (
+            f".\nAra només es mira la música {nom}: amb «Tot», es mira tota." if nom else ""))
         self.entrada.set_placeholder_text(f"Cerca entre {quants}: compositor, obra, intèrpret…")
         if not self.colleccio.albums:
             self.buit.set_title("S'està llegint la música…" if self._escanejant else "No hi ha música")
@@ -1075,11 +1100,12 @@ class Finestra(Adw.ApplicationWindow):
         self.recompte.set_label(plural(len(self._triats), "àlbum seleccionat", "àlbums seleccionats"))
         self._estat_edicio()
 
-    def filtra_per(self, camp, valor):
-        """Torna a la graella amb només aquest filtre."""
+    def filtra_per(self, camp, valor, album):
+        """Torna a la graella amb només aquest filtre. Si l'àlbum no hi sortiria, es passa a «Tot»."""
         self.entrada.set_text("")
         self.vistes.set_visible_child_name("albums")
-        self.filtres.posa(camp, valor)
+        ambit = {"ambit": self.filtres.triats["ambit"]}
+        self.filtres.posa_tots({camp: [valor], **(ambit if compleix(album, ambit) else {})})
         self.navegacio.pop_to_page(self.inici)
 
     def _obre_cerca(self):

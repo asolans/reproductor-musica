@@ -5,6 +5,8 @@ CATEGORIES = (("compositor", "Compositor"), ("epoca", "Època"), ("pais", "País
               ("etiquetes", "Etiquetes"), ("estrelles", "Estrelles"))
 _SENSE = {"compositor": "Sense compositor", "estrelles": "Sense valorar"}
 AMB_NOTES = "amb notes"
+POPULAR = "Popular"  # l'època que separa la música popular de la clàssica, que és tota la resta
+AMBITS = (("classica", "Clàssica"), ("popular", "Popular"))
 
 EPOQUES = ("Edat mitjana", "Renaixement", "Barroc", "Classicisme", "Romanticisme", "Segle XX",
            "Contemporània")
@@ -48,6 +50,8 @@ def valors(album, camp):
     """Valors d'un àlbum en una categoria; '' vol dir sense classificar."""
     if camp == "nota":
         return [AMB_NOTES] if album.nota or any(p.nota for p in album.pistes or ()) else [""]
+    if camp == "ambit":
+        return ["popular" if normalitza(album.epoca) == normalitza(POPULAR) else "classica"]
     if camp == "compositor":  # el de l'àlbum és un resum: compten els de les pistes
         return list(dict.fromkeys(p.compositor for p in album.pistes or ())) or [""]
     text = getattr(album, camp)
@@ -79,6 +83,7 @@ def descriu_regles(regles):
     """Text que resumeix una llista automàtica."""
     parts = [f"«{regles['text']}»"] if regles.get("text") else []
     filtres = regles.get("filtres", {})
+    parts += [nom for clau, nom in AMBITS if clau in filtres.get("ambit", ())]
     for camp, nom in CATEGORIES:
         if triats := filtres.get(camp):
             junts = " i " if camp == "etiquetes" else " o "

@@ -186,6 +186,23 @@ class Colleccions(unittest.TestCase):
         self.assertEqual(self.c.pistes_regles(regles), p[1:])
         self.assertEqual(descriu_regles(regles), "Compositor: Vivaldi o sense compositor")
 
+    def test_classica_i_popular(self):
+        (self.musica / "Àlbum" / "CD 2").rename(self.musica / "Un altre")
+        self.llegeix_tots()
+        a, b = self.c.albums
+
+        def troba(ambit, **f):
+            return self.c.cerca("", filtres={"ambit": ambit, **f})[0]
+        # Sense època, és clàssica.
+        self.assertEqual((troba({"classica"}), troba({"popular"})), ([a, b], []))
+        self.aplica(canvis_album(b, {"epoca": "popular "}) + canvis_album(a, {"epoca": "Barroc"}))
+        self.assertEqual((troba({"classica"}), troba({"popular"}), troba(set())), ([a], [b], self.c.albums))
+        self.assertEqual(troba({"popular"}, epoca={"Barroc"}), [])
+        self.assertEqual(self.c.recompte("epoca", "", {"ambit": {"classica"}}), {"Barroc": 1})
+        regles = {"filtres": {"ambit": ["popular"], "estrelles": [""]}, "vista": "albums", "ordre": "titol"}
+        self.assertEqual(self.c.pistes_regles(regles), b.pistes)
+        self.assertEqual(descriu_regles(regles), "Popular · Estrelles: sense valorar")
+
     def test_estrelles(self):
         desfer = self.aplica(canvis_estrelles([self.a], 4))
         self.assertEqual(self.a.estrelles, "4")

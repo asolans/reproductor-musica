@@ -22,6 +22,7 @@ from .colleccio import (  # noqa: E402
     ORDRES_ALBUM, Colleccio, canvis_estrelles, carrega_pistes, interval, ordena_albums)
 from .disc import PaginaDisc  # noqa: E402
 from .editor import EditorAlbums, EditorNota, EditorPistes  # noqa: E402
+from .escoltes import Escolta  # noqa: E402
 from .filtres import Filtres  # noqa: E402
 from .ginys import GENERICA, NOTA, Imatge, etiqueta, plural  # noqa: E402
 from .inici import Benvinguda, tria_carpeta  # noqa: E402
@@ -102,6 +103,7 @@ class Finestra(Adw.ApplicationWindow):
         self.biblioteca, self.carpeta = biblioteca, biblioteca.arrel
         self.caratules = Caratules(self.carpeta)
         self.motor = Motor()
+        self.escolta = Escolta()  # el que s'ha sentit del disc que sona, per comptar-ne les reproduccions
         self.colleccio = Colleccio()
         self._per_reprendre = True  # encara no s'ha recuperat el que sonava l'últim cop
         self._cua_desada = None
@@ -254,6 +256,7 @@ class Finestra(Adw.ApplicationWindow):
         self._estat_edicio()
         self.motor.connect("pista", self._canvi_pista)
         self.motor.connect("estat", self._canvi_estat)
+        self.motor.connect("posicio", self._canvi_posicio)
         self.motor.connect("error", lambda _m, text: self.avisa(text))
         self.mpris = Mpris(self)
         self.connect("close-request", self._en_tancar)
@@ -308,7 +311,12 @@ class Finestra(Adw.ApplicationWindow):
             caixa.interpret = etiqueta("", "dim-label", "caption", max_width_chars=1)
             # Sempre hi és, encara que sigui buit: així totes les files fan la mateixa alçada.
             caixa.estrelles = etiqueta("", "caption", "estrelles-album")
-            for w in (caixa.imatge, caixa.titol, caixa.compositor, caixa.interpret, caixa.estrelles):
+            caixa.estrelles.set_hexpand(True)
+            caixa.vegades = etiqueta("", "dim-label", "caption")
+            peu = Gtk.Box(spacing=6)
+            peu.append(caixa.estrelles)
+            peu.append(caixa.vegades)
+            for w in (caixa.imatge, caixa.titol, caixa.compositor, caixa.interpret, peu):
                 caixa.append(w)
             item.set_child(caixa)
 
@@ -320,9 +328,11 @@ class Finestra(Adw.ApplicationWindow):
             caixa.titol.set_label(a.titol)
             caixa.compositor.set_label(a.compositor)
             caixa.estrelles.set_label(estrelles(a.estrelles))
+            caixa.vegades.set_label(f"▶\ufe0e {a.vegades}" if a.vegades else "")
             # Els instruments entre parèntesis allarguen massa el text de la graella.
             caixa.interpret.set_label(re.sub(r"\s*\([^)]*\)", "", a.interpret))
-            caixa.set_tooltip_text("\n".join(x for x in (a.titol, a.compositor, a.interpret) if x))
+            cops = f"Reproduccions: {a.vegades}" if a.vegades else ""
+            caixa.set_tooltip_text("\n".join(x for x in (a.titol, a.compositor, a.interpret, cops) if x))
 
         f.connect("setup", prepara)
         f.connect("bind", lliga)
@@ -824,7 +834,7 @@ class Finestra(Adw.ApplicationWindow):
                f"({GLib.format_size(pla.mida)})."]
         if pla.compartida:
             cos.append("A la mateixa carpeta hi ha altra música, que no es tocarà.")
-        cos.append("Les notes, les estrelles, les etiquetes i les correccions "
+        cos.append("Les notes, les estrelles, les etiquetes, les correccions i el recompte de reproduccions "
                    f"{quins} s'esborraran del tot: això no es pot desfer.")
         noms = etiqueta("\n".join(os.path.relpath(c, self.carpeta) for c in pla.camins), "caption", linies=0,
                         margin_top=8, margin_bottom=8, margin_start=10, margin_end=10)
@@ -1144,6 +1154,7 @@ class Finestra(Adw.ApplicationWindow):
 
     def _canvi_pista(self, motor):
         self._per_reprendre = False
+        self.escolta.pista(motor.pista)
         self._desa_sessio()
         self._mostra_pista()
         self.exterior.set_reveal_bottom_bars(True)
@@ -1154,8 +1165,29 @@ class Finestra(Adw.ApplicationWindow):
         if self.miniatura:
             self.miniatura.mostra(self.motor.pista)
 
+    def _canvi_posicio(self, motor, posicio, _durada):
+        p = motor.pista
+        if not p or not self.escolta.avanca(p, posicio):
+            return
+        try:
+            p.album.vegades = self.biblioteca.suma_reproduccio(p.album.clau)
+        except sqlite3.Error as e:
+            log.warning("No s'ha pogut comptar la reproducció: %s", e)
+            return
+        self._desa_sessio()  # que no es torni a comptar si el programa es tanca malament
+        tocats = self.colleccio.posa_reproduccions(p.album.clau, p.album.vegades)
+        if not self.colleccio.completa:
+            self.carrega()  # la càrrega en curs pot haver llegit el recompte d'abans
+        self.filtra(tocats)
+        pagina = self.navegacio.get_visible_page()
+        if isinstance(pagina, PaginaDisc) and pagina.album.clau == p.album.clau:
+            pagina.album.vegades = p.album.vegades
+            pagina.mostra_reproduccions()
+
     def _canvi_estat(self, motor):
         self._marca()
+        if motor.estat == ATURAT:
+            self.escolta.atura()
         if motor.estat == PAUSA:
             self._desa_sessio()
 
@@ -1171,6 +1203,7 @@ class Finestra(Adw.ApplicationWindow):
             if claus != self._cua_desada:
                 self.biblioteca.desa_config("cua", json.dumps(claus))
                 self._cua_desada = claus
+            self.biblioteca.desa_config("escolta", json.dumps(self.escolta.estat()))
             self.biblioteca.desa_config("sona", json.dumps([m.index, m.posicio()] if sona else None))
         except sqlite3.Error as e:
             log.warning("No s'ha pogut desar el que sona: %s", e)
@@ -1179,6 +1212,7 @@ class Finestra(Adw.ApplicationWindow):
         self._per_reprendre = False
         claus = json.loads(self.biblioteca.config("cua", "[]"))
         sona = json.loads(self.biblioteca.config("sona", "null"))
+        escolta = json.loads(self.biblioteca.config("escolta", "[0, false]"))
         if not sona or not 0 <= sona[0] < len(claus):
             return
         per_clau = {p.clau: p for p in self.colleccio.pistes()}
@@ -1186,6 +1220,7 @@ class Finestra(Adw.ApplicationWindow):
         if actual and os.path.isfile(actual.fitxer):
             abans = sum(c in per_clau for c in claus[:sona[0]])
             self.motor.prepara([per_clau[c] for c in claus if c in per_clau], abans, sona[1])
+            self.escolta.recupera(escolta)  # continua la d'abans: el disc no es compta dos cops
 
     def _marca(self):
         self.llista.marca()

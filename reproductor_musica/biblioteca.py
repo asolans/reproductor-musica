@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS llista_pista(
     PRIMARY KEY(llista_id, posicio)) WITHOUT ROWID;
 -- Primera data coneguda de cada àlbum: no canvia encara que es copiï a un altre disc.
 CREATE TABLE IF NOT EXISTS incorporacio(clau TEXT PRIMARY KEY, data INTEGER NOT NULL) WITHOUT ROWID;
+-- Quantes vegades s'ha reproduït cada àlbum.
+CREATE TABLE IF NOT EXISTS reproduccio(clau TEXT PRIMARY KEY, vegades INTEGER NOT NULL) WITHOUT ROWID;
 -- Correccions de l'usuari. «clau» identifica l'àudio, no la fila: sobreviu als escanejos.
 CREATE TABLE IF NOT EXISTS correccio(
     ambit TEXT NOT NULL, clau TEXT NOT NULL, camp TEXT NOT NULL, valor TEXT NOT NULL,
@@ -116,6 +118,7 @@ class Album:
     nota: str = ""
     estrelles: str = ""                         # d'"1" a "5"; buit: sense valorar
     afegit: int = 0                             # segons des de 1970
+    vegades: int = 0                            # quants cops s'ha reproduït
     id: int = 0
     cd: int = 0                                 # quants discos té
     clau: str = ""
@@ -259,6 +262,13 @@ class Biblioteca:
                               (ambit, clau, camp, valor))
         return desfer[::-1]
 
+    def suma_reproduccio(self, clau):
+        """Compta una reproducció més de l'àlbum. Retorna quantes en té."""
+        with self.con as c:
+            c.execute("INSERT INTO reproduccio VALUES(?,1) ON CONFLICT(clau) DO UPDATE SET vegades=vegades+1",
+                      (clau,))
+        return self.con.execute("SELECT vegades FROM reproduccio WHERE clau=?", (clau,)).fetchone()[0]
+
     def oblida(self, albums):
         """Treu els àlbums i tot el que l'usuari n'havia escrit. No es pot desfer.
 
@@ -279,6 +289,7 @@ class Biblioteca:
                     c.execute("DELETE FROM correccio WHERE ambit=? AND clau=?", (ambit, clau))
                     if ambit == "album":
                         c.execute("DELETE FROM incorporacio WHERE clau=?", (clau,))
+                        c.execute("DELETE FROM reproduccio WHERE clau=?", (clau,))
             caratules -= {f[0] for f in c.execute("SELECT valor FROM correccio WHERE camp='caratula'")}
         for valor in caratules:  # còpies de les imatges triades a mà
             cami = self.absolut(valor)
@@ -304,12 +315,12 @@ class Biblioteca:
         with self.con as c:
             # Restes d'uns fitxers que eren al lloc nou i ja no hi són: no s'han de barrejar.
             for taula, on in (("correccio", "ambit='album' AND "), ("correccio", "ambit='pista' AND "),
-                              ("incorporacio", "")):
+                              ("incorporacio", ""), ("reproduccio", "")):
                 condicio, limits = dins("clau", kn)
                 c.execute(f"DELETE FROM {taula} WHERE {on}{condicio}", limits)
             canvia("correccio", "clau", kv, kn, "ambit='album'")
             canvia("correccio", "clau", kv, kn, "ambit='pista'")
-            for taula in ("incorporacio", "llista_pista", "album", "pista"):
+            for taula in ("incorporacio", "reproduccio", "llista_pista", "album", "pista"):
                 canvia(taula, "clau", kv, kn)
             condicio, limits = dins("cami", v)
             for cami, signatura in c.execute(
@@ -382,7 +393,7 @@ class Biblioteca:
                              [(id_llista, i, clau, text) for i, (clau, text) in enumerate(contingut)])
 
     def copia_correccions(self, nova, albums, pistes, creats=None):
-        """Copia a una altra biblioteca el que l'usuari ha escrit d'aquests àudios.
+        """Copia a una altra biblioteca el que l'usuari ha escrit d'aquests àudios i les reproduccions.
 
         albums i pistes: conjunts de claus. El que l'altra ja en tingui escrit no es canvia. A la llista
         «creats» s'hi afegeixen les caràtules copiades.
@@ -403,6 +414,9 @@ class Biblioteca:
                                 creats.append(desti)
                             shutil.copyfile(origen, desti)
                     c.execute("INSERT OR IGNORE INTO correccio VALUES(?,?,?,?)", (ambit, clau, camp, valor))
+            c.executemany("INSERT OR IGNORE INTO reproduccio VALUES(?,?)",
+                          [tuple(f) for f in self.con.execute("SELECT clau,vegades FROM reproduccio")
+                           if f[0] in albums])
 
     def copia_dades(self, nova, albums, pistes):
         """Com «copia_correccions», per a una biblioteca acabada de crear: també les dates i les llistes.
@@ -427,6 +441,7 @@ class Biblioteca:
             "SELECT id,clau,carpeta,titol,compositor,interpret,director,data,genere,epoca,pais,caratula,"
             "incrustada,llibrets,COALESCE((SELECT i.data FROM incorporacio i "
             "WHERE i.clau=album.clau),0) AS afegit,"
+            "COALESCE((SELECT r.vegades FROM reproduccio r WHERE r.clau=album.clau),0) AS vegades,"
             "(SELECT COUNT(*) FROM disc WHERE album_id=album.id) AS cd FROM album" + filtre)
         albums = [Album(**{**dict(f), "carpeta": self.absolut(f["carpeta"]),
                            "caratula": self.absolut(f["caratula"]),

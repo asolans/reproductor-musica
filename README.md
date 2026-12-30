@@ -13,7 +13,8 @@ sense haver de partir el disc. La interfície és en català.
 - Permet corregir les dades dels àlbums i les pistes, i afegir-hi notes, etiquetes i estrelles.
 - Salta de la música clàssica a la popular, o les mostra juntes, amb un sol clic.
 - Filtra per compositor, època, país, gènere, etiquetes i valoració.
-- Ordena els àlbums per compositor, títol, intèrprets, any, valoració o data d'incorporació.
+- Ordena els àlbums per compositor, títol, intèrprets, any, valoració, data d'incorporació o reproduccions.
+- Compta quantes vegades s'ha reproduït cada disc.
 - Té llistes d'escolta fetes a mà i llistes automàtiques, que s'omplen soles segons uns filtres.
 - Mou àlbums de carpeta i n'envia a la paperera, sempre amb confirmació.
 - Copia els àlbums que triïs a una altra biblioteca, nova o existent, per exemple en un disc extern.

@@ -80,6 +80,10 @@ class PaginaDisc(Adw.NavigationPage):
         if album.afegit:
             fitxa.append(etiqueta(f"Incorporat el {time.strftime('%d/%m/%Y', time.localtime(album.afegit))}",
                                   "dim-label", "caption"))
+        self.reproduccions = etiqueta("", "dim-label", "caption",
+                                      tooltip_text="Es compta quan s'ha sentit la meitat d'un CD")
+        self.mostra_reproduccions()
+        fitxa.append(self.reproduccions)
         fitxa.append(Estrelles(int(album.estrelles or 0), lambda n: self.finestra.valora([album], n)))
         pastilles = Adw.WrapBox(child_spacing=6, line_spacing=6, margin_top=4)
         for camp in (c for c, _ in CATEGORIES if c not in ("compositor", "estrelles")):  # ja surten a dalt
@@ -133,6 +137,9 @@ class PaginaDisc(Adw.NavigationPage):
             fitxa.append(etiqueta(album.nota, "nota", linies=0, selectable=True, focusable=False,
                                   margin_top=4))
         return fitxa
+
+    def mostra_reproduccions(self):
+        self.reproduccions.set_label(f"Reproduccions: {self.album.vegades}")
 
     def _llista(self):
         self.llista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START,

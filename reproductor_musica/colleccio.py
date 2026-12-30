@@ -25,6 +25,7 @@ ORDRES_ALBUM = {
     "any": ("Any", any_de, False),
     "estrelles": ("Estrelles", lambda a: int(a.estrelles or 0), True),
     "afegit": ("Incorporats recentment", lambda a: a.afegit, True),
+    "vegades": ("Més reproduïts", lambda a: a.vegades, True),
 }
 
 
@@ -51,6 +52,7 @@ ORDRES = {
     "album": lambda p: clau_ordre(p.album.titol),
     "any": lambda p: any_de(p.album),
     "durada": lambda p: p.durada_ns,
+    "vegades": lambda p: p.album.vegades,
 }
 
 
@@ -134,6 +136,13 @@ class Colleccio:
         if camp == "compositor":
             return {p.compositor for p in self.pistes()} - {""}
         return {v for a in self.albums for v in valors(a, camp)} - {""}
+
+    def posa_reproduccions(self, clau, vegades):
+        """Actualitza el recompte de l'àlbum. Retorna els objectes tocats, com «rellegeix»."""
+        tocats = [a for a in self.albums if a.clau == clau]
+        for a in tocats:
+            a.vegades = vegades
+        return {id(x) for a in tocats for x in (a, *(a.pistes or ()))}
 
     def rellegeix(self, biblioteca, claus):
         """Actualitza, sense canviar els objectes, els àlbums amb alguna d'aquestes claus."""

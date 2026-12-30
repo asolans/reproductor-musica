@@ -85,6 +85,23 @@ class Colleccions(unittest.TestCase):
                 con.execute("UPDATE incorporacio SET data=data+100000")
             self.assertEqual(afegeix("Sigma", 30), "Sigma")
 
+    def test_reproduccions(self):
+        self.assertEqual(self.a.vegades, 0)
+        self.assertEqual([self.b.suma_reproduccio(self.a.clau) for _ in range(2)], [1, 2])
+        self.assertEqual(self.c.posa_reproduccions(self.a.clau, 2), {id(x) for x in (self.a, *self.a.pistes)})
+        (self.musica / "Àlbum").rename(self.musica / "Un altre nom")
+        self.llegeix()
+        self.assertEqual(self.a.vegades, 2)
+
+    def test_ordena_per_reproduccions(self):
+        albums = [Album(t, "/", vegades=n) for t, n in (("a", 0), ("b", 3), ("c", 12))]
+        for a in albums:
+            a.pistes = [Pista(1, a.titol, "f", 1, album=a)]
+        self.assertEqual("".join(a.titol for a in ordena_albums(albums, "vegades")), "cba")
+        self.assertEqual("".join(a.titol for a in ordena_albums(albums, "vegades", True)), "bca")
+        _, pistes = Colleccio(albums).cerca("", "vegades", True)
+        self.assertEqual("".join(p.titol for p in pistes), "cba")
+
     def test_edita_els_mateixos_objectes_i_desfa(self):
         p = self.a.pistes[0]
         desfer = self.aplica(canvis_pistes([p], {"titol": "Un"}))
@@ -341,15 +358,16 @@ class Esborrar(Colleccions):
         a, b = self.c.albums
         self.b.desa_correccions(canvis_estrelles([a], 5) + canvi_nota("pista", a.pistes[1], "Meva")
                                 + [("album", a.clau, "caratula", str(imatge))])
+        self.b.suma_reproduccio(a.clau)
         llista = self.b.crea_llista("L", contingut(a.pistes[:1]))
 
         def queden():
             return [self.b.con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
-                    for t in ("album", "correccio", "incorporacio")]
+                    for t in ("album", "correccio", "incorporacio", "reproduccio")]
         self.b.oblida([a])
-        self.assertEqual(queden(), [1, 3, 1])  # l'altra còpia encara fa servir les dades
+        self.assertEqual(queden(), [1, 3, 1, 1])  # l'altra còpia encara fa servir les dades
         self.b.oblida([b])
-        self.assertEqual(queden(), [0, 0, 0])
+        self.assertEqual(queden(), [0, 0, 0, 0])
         self.assertEqual(list(rutes.caratules(self.musica).iterdir()), [])
         self.assertEqual(len(self.b.contingut_llista(llista)), 1)
 
@@ -387,6 +405,7 @@ class Moure(Colleccions):
         self.assertTrue(self.a.clau.startswith("cami:Àlbum/CD 1/"))
         with self.b.con as con:
             con.execute("UPDATE incorporacio SET data=1000")
+        self.b.suma_reproduccio(self.a.clau)
         self.aplica(canvis_estrelles([self.a], 5) + canvi_nota("pista", self.a.pistes[2], "Meva"))
         self.b.crea_llista("L", contingut(self.a.pistes[1:2]))
         self.b.desa_config("cua", f'["{self.a.pistes[0].clau}", "md5:1#0"]')
@@ -396,15 +415,17 @@ class Moure(Colleccions):
 
     def estat(self):
         """Tot el que depèn dels camins, tal com és a la base de dades."""
-        return {t: [tuple(f) for f in self.b.con.execute(f"SELECT * FROM {t} ORDER BY 1,2,3" if t != "incorporacio"
-                                                         else "SELECT * FROM incorporacio")]
-                for t in ("correccio", "incorporacio", "llista_pista", "pista", "album")}
+        return {t: [tuple(f) for f in self.b.con.execute(f"SELECT * FROM {t} ORDER BY 1,2,3"
+                                                         if t not in ("incorporacio", "reproduccio")
+                                                         else f"SELECT * FROM {t}")]
+                for t in ("correccio", "incorporacio", "reproduccio", "llista_pista", "pista", "album")}
 
     def comprova(self, carpeta):
         self.assertEqual(self.a.carpeta, str(self.musica / carpeta))
         self.assertEqual((self.a.estrelles, self.a.pistes[2].nota, self.a.afegit), ("5", "Meva", 1000))
         self.assertTrue(all(Path(p.fitxer).is_file() for p in self.a.pistes))
         self.assertTrue(Path(self.a.caratula).is_file() and Path(self.a.llibrets[0]).is_file())
+        self.assertEqual([a.vegades for a in self.b.albums()], [1])
         [(clau, _)] = self.b.contingut_llista(1)
         self.assertEqual(clau, self.a.pistes[1].clau)
         self.assertEqual(json.loads(self.b.config("cua")), [self.a.pistes[0].clau, "md5:1#0"])
@@ -428,7 +449,7 @@ class Moure(Colleccions):
         self.llegeix()
         self.comprova("Àlbum")
         self.assertEqual(self.a.pais, "")
-        for t in ("correccio", "incorporacio", "llista_pista"):
+        for t in ("correccio", "incorporacio", "reproduccio", "llista_pista"):
             self.assertEqual(self.estat()[t], abans[t])
 
     def test_interromput_es_recupera(self):

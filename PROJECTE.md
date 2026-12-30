@@ -196,7 +196,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
 - La versió és a `__init__.py`, i les dreceres que es mostren, a `ajuda.py`.
 - Mòduls a `reproductor_musica/`: `rutes` (on és cada cosa), `inici` (tria de la carpeta), `cue` (lector de `.cue`), `obres` (agrupació), `escaner`,
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
-  (miniatures), `motor` (GStreamer), `mpris` (tecles multimèdia) i la interfície:
+  (miniatures), `motor` (GStreamer), `escoltes` (quan es compta una reproducció), `mpris` (tecles multimèdia) i la interfície:
   `finestra`, `disc`, `llista` (vista de pistes), `llistes` (d'escolta), `filtres`, `editor`, `models`, `ginys`,
   `esborra` (paperera), `trasllat` (canvis de carpeta), `copia` (còpies a una altra biblioteca), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
 - Si es canvia la manera de llegir els discos, cal canviar `VERSIO` a `escaner.py`. Si es
@@ -225,6 +225,14 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
 - **Estrelles:** d'1 a 5 per àlbum, desades com a camp propi de `correccio` (`estrelles`, text). Es posen a la fitxa o
   amb «Valora…» al menú del botó dret, també a uns quants àlbums alhora. Clicar la valoració actual la treu. Es veuen a la
   graella i serveixen per filtrar, ordenar i fer llistes automàtiques. «Torna a les dades llegides» no les esborra.
+- **Reproduccions:** quantes vegades s'ha reproduït cada àlbum (`escoltes.py`; taula `reproduccio`, per la clau de l'àlbum).
+  - Es compta un sol cop, quan s'ha sentit la meitat del CD que sona. Una pista solta o un tast no hi sumen, ni els trossos saltats.
+    Un àlbum d'uns quants CD compta un cop per escolta, no un per CD.
+  - L'escolta s'acaba quan sona un altre àlbum o s'atura la música. Si el disc ja s'ha comptat i es torna a la primera pista, en
+    comença una de nova. Pausar o tancar el programa no la talla (`config`: `escolta`).
+  - Es veu a la graella, a la fitxa i a la columna «Cops (disc)» de «Pistes». S'hi ordena amb «Més reproduïts» o amb la columna.
+  - Es conserva en moure la carpeta i va a les còpies; en afegir a una altra biblioteca, no canvia el que ja hi hagi. S'esborra amb l'àlbum.
+  - No hi ha dades d'abans del 30 de desembre de 2026: tots els àlbums comencen a zero.
 - **Esborrar àlbums** (`esborra.py`, al menú del botó dret i a la fitxa): és l'única acció que treu fitxers de música.
   - Els fitxers van a la paperera, amb confirmació. Si el disc no en té, no s'esborra res.
   - Les notes, les estrelles, les etiquetes, les correccions i la caràtula triada s'esborren del tot, sense «Desfés»
@@ -281,7 +289,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   a totes les desades (`Biblioteca.data_entrada`). La de creació del fitxer no serveix: un CD baixat
   ahir i mogut avui a la biblioteca conserva la d'ahir. Només s'usa en llegir una biblioteca nova,
   perquè no quedin tots iguals. Es desa a `incorporacio` i després ja no canvia, ni en etiquetar ni en moure.
-- Les correccions, les etiquetes, les notes, les llistes i les dates d'incorporació només són a `_reproductor-musica/`: una còpia de seguretat de la carpeta de
+- Les correccions, les etiquetes, les notes, les llistes, les dates d'incorporació i les reproduccions només són a `_reproductor-musica/`: una còpia de seguretat de la carpeta de
   música ja les inclou.
 - S'usa `playbin` i no `playbin3`, que es penjava en canviar de pista al final d'un disc.
 
@@ -327,6 +335,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **afegir els àlbums seleccionats a una altra biblioteca** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **nombre de CD a la finestra principal**, total i filtrat (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **commutador entre clàssica i popular** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **recompte de reproduccions de cada disc, i ordenar-los per aquest número** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

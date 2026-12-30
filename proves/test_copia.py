@@ -62,6 +62,8 @@ class BibliotecaNova(unittest.TestCase):
             ("album", bach.clau, "nota", "No hi ha d'anar")])
         with self.b.con as con:
             con.execute("UPDATE incorporacio SET data=1000 WHERE clau=?", (v.clau,))
+        for x in (v, v, bach):
+            self.b.suma_reproduccio(x.clau)
         self.b.crea_llista("Barreja", [(pb.clau, "c"), (pv.clau, "a"), (p.clau, "p")])
         self.b.crea_llista("Només Bach", [(pb.clau, "c")])
         self.b.crea_llista("Automàtica", regles={"text": "x"})
@@ -75,6 +77,7 @@ class BibliotecaNova(unittest.TestCase):
         self.assertEqual((nous["Àlbum"].estrelles, nous["Vivaldi"].etiquetes, nous["Vivaldi"].afegit),
                          ("5", "estiu", 1000))
         self.assertEqual(nous["Vivaldi"].pais, v.pais)
+        self.assertEqual({k: x.vegades for k, x in nous.items()}, {"Àlbum": 0, "Vivaldi": 2})
         self.assertTrue(nous["Àlbum"].caratula.startswith(str(rutes.caratules(self.desti))))
         self.assertEqual(nova.pistes([nous["Vivaldi"]])[0].nota, "Bonica")
         self.assertEqual([(nom, nova.contingut_llista(i), r) for i, nom, _, r in nova.llistes()],
@@ -158,6 +161,8 @@ class BibliotecaNova(unittest.TestCase):
         _, nova = self.crea(v)
         nova.desa_correccions([("album", v.clau, "nota", "d'allà")])
         nova.crea_llista("Seva")
+        for b, x in ((self.b, bach), (self.b, v), (nova, v), (nova, v)):
+            b.suma_reproduccio(x.clau)
         (self.desti / "Seu").mkdir()
         (self.desti / "Seu/01 seu.mp3").write_bytes(b"seu")
         abans, original = arbre(self.desti), (arbre(self.musica), list(self.b.con.iterdump()))
@@ -170,6 +175,7 @@ class BibliotecaNova(unittest.TestCase):
         nous = {os.path.basename(x.carpeta): x for x in nova.albums()}
         self.assertEqual(set(nous), {"Vivaldi", "Seu", "Bach", "Àlbum"})
         self.assertEqual(nous["Vivaldi"].nota, "d'allà")
+        self.assertEqual((nous["Vivaldi"].vegades, nous["Bach"].vegades), (2, 1))
         self.assertTrue(os.path.isfile(nous["Bach"].caratula) and "caratules" in nous["Bach"].caratula)
         self.assertEqual(nova.pistes([nous["Bach"]])[0].nota, "Bonica")
         self.assertGreater(nous["Bach"].afegit, nous["Vivaldi"].afegit)  # hi entra com a nou

@@ -9,13 +9,14 @@ from .motor import ATURAT
 
 # (clau d'ordenació, títol, valor, amplada, s'eixampla)
 COLUMNES = (
-    ("titol", "Títol", lambda p: p.nom, 230, True),
-    ("obra", "Obra", lambda p: p.obra, 200, True),
+    ("titol", "Títol", lambda p: p.nom, 200, True),
+    ("obra", "Obra", lambda p: p.obra, 170, True),
     ("compositor", "Compositor", lambda p: p.compositor, 160, False),
     ("interpret", "Intèrprets", lambda p: p.interpret, 170, False),
-    ("album", "Àlbum", lambda p: p.album.titol, 180, False),
+    ("album", "Àlbum", lambda p: p.album.titol, 170, False),
     ("any", "Any", lambda p: any_de(p.album), 60, False),
     ("durada", "Durada", lambda p: temps(p.durada_ns), 76, False),
+    ("vegades", "Cops (disc)", lambda p: str(p.album.vegades or ""), 96, False),
 )
 
 
@@ -57,7 +58,7 @@ class Llista(Gtk.ScrolledWindow):
             text = Gtk.Inscription.new(None)
             text.set_text_overflow(Gtk.InscriptionOverflow.ELLIPSIZE_END)
             text.set_hexpand(True)
-            if clau in ("any", "durada"):
+            if clau in ("any", "durada", "vegades"):
                 text.set_xalign(1)
             item.set_child(text)
 

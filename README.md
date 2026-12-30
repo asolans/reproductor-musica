@@ -12,6 +12,7 @@ sense haver de partir el disc. La interfície és en català.
 - Reprodueix seguit els discos en un sol fitxer amb `.cue` i en mostra cada pista per separat.
 - Permet corregir les dades dels àlbums i les pistes, i afegir-hi notes, etiquetes i estrelles.
 - Filtra per compositor, època, país, gènere, etiquetes i valoració.
+- Ordena els àlbums per compositor, títol, intèrprets, any, valoració o data d'incorporació.
 - Té llistes d'escolta fetes a mà i llistes automàtiques, que s'omplen soles segons uns filtres.
 - Mou àlbums de carpeta i n'envia a la paperera, sempre amb confirmació.
 - Respon a les tecles multimèdia i té un mode miniatura.

@@ -270,6 +270,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **filtre per compositors** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **mode miniatura en tancar la finestra** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **valorar els àlbums amb estrelles** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **ordenar i filtrar els àlbums per la seva valoració** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

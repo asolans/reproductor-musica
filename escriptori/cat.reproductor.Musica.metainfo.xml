@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>cat.reproductor.Musica</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Reproductor de música</name>
+  <summary>Escolta, classifica i documenta la teva música</summary>
+  <developer id="io.github.asolans"><name>Angel Solans</name></developer>
+  <description>
+    <p>Reproductor i gestor de música centrat en la biblioteca i les caràtules. Llegeix els discos
+    amb fitxers .cue sense partir-los i permet corregir-ne les dades i afegir-hi notes, etiquetes
+    i estrelles.</p>
+    <p>No modifica mai el contingut dels fitxers de música.</p>
+  </description>
+  <launchable type="desktop-id">cat.reproductor.Musica.desktop</launchable>
+  <url type="homepage">https://github.com/asolans/reproductor-musica</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.9" date="2026-12-30"/>
+  </releases>
+</component>

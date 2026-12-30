@@ -1,0 +1,42 @@
+#!/bin/sh
+# Fa el paquet .flatpak a dist/. Cal tenir flatpak i l'entorn org.gnome.Platform de Flathub:
+#   flatpak install --user flathub org.gnome.Platform//51
+# Com que no s'ha de compilar res, no calen ni l'SDK ni flatpak-builder.
+# mutagen (GPL 2 o posterior) es copia del paquet python3-mutagen de l'ordinador.
+set -e
+umask 022
+cd "$(dirname "$(readlink -f "$0")")/.."
+entorn=51
+versio=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' reproductor_musica/__init__.py)
+nom=reproductor-musica
+id=cat.reproductor.Musica
+mutagen=$(python3 -c 'import mutagen, os; print(os.path.dirname(mutagen.__file__))')
+feina=$(mktemp -d)
+trap 'rm -rf "$feina"' EXIT
+
+flatpak build-init "$feina/app" "$id" org.gnome.Platform org.gnome.Platform "$entorn"
+fitxers=$feina/app/files
+dades=$fitxers/share
+mkdir -p "$fitxers/bin" "$dades/$nom/reproductor_musica" "$dades/applications" \
+    "$dades/icons/hicolor/scalable/apps" "$dades/metainfo" "$dades/licenses/$id" dist
+install -m 644 reproductor_musica/*.py reproductor_musica/*.css "$dades/$nom/reproductor_musica/"
+install -m 755 reproductor "$dades/$nom/reproductor"
+cp -r "$mutagen" "$dades/$nom/mutagen"
+find "$dades/$nom" -name __pycache__ -prune -exec rm -r {} +
+ln -s "../share/$nom/reproductor" "$fitxers/bin/$nom"
+sed "s|@EXEC@|$nom|" "escriptori/$id.desktop" > "$dades/applications/$id.desktop"
+install -m 644 "escriptori/$id.svg" "$dades/icons/hicolor/scalable/apps/"
+install -m 644 "escriptori/$id.metainfo.xml" "$dades/metainfo/"
+install -m 644 LICENSE "$dades/licenses/$id/"
+install -m 644 /usr/share/doc/python3-mutagen/copyright "$dades/licenses/$id/mutagen"
+
+# La música pot ser a la carpeta personal o en un altre disc.
+flatpak build-finish "$feina/app" --command="$nom" \
+    --share=ipc --socket=wayland --socket=fallback-x11 --device=dri --socket=pulseaudio \
+    --filesystem=home --filesystem=/media --filesystem=/run/media --filesystem=/mnt \
+    --own-name=org.mpris.MediaPlayer2.reproductor_musica
+flatpak build-export "$feina/repo" "$feina/app" stable
+fitxer=dist/${nom}_${versio}_$(flatpak --default-arch).flatpak
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+    "$feina/repo" "$fitxer" "$id" stable
+echo "Fet: $fitxer"

@@ -1,0 +1,62 @@
+#!/bin/sh
+# Fa el paquet .deb a dist/. No necessita permisos d'administrador ni baixa res.
+# GTK, GStreamer i mutagen no hi van a dins: són dependències que instal·la apt.
+set -e
+umask 022
+cd "$(dirname "$(readlink -f "$0")")/.."
+versio=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' reproductor_musica/__init__.py)
+nom=reproductor-musica
+id=cat.reproductor.Musica
+arrel=$(mktemp -d)
+trap 'rm -rf "$arrel"' EXIT
+chmod 755 "$arrel"
+dades=$arrel/usr/share
+
+mkdir -p "$arrel/DEBIAN" "$arrel/usr/bin" "$dades/$nom/reproductor_musica" "$dades/applications" \
+    "$dades/icons/hicolor/scalable/apps" "$dades/metainfo" "$dades/doc/$nom" dist
+install -m 644 reproductor_musica/*.py reproductor_musica/*.css "$dades/$nom/reproductor_musica/"
+install -m 755 reproductor "$dades/$nom/reproductor"
+ln -s "../share/$nom/reproductor" "$arrel/usr/bin/$nom"
+sed "s|@EXEC@|$nom|" "escriptori/$id.desktop" > "$dades/applications/$id.desktop"
+install -m 644 "escriptori/$id.svg" "$dades/icons/hicolor/scalable/apps/"
+install -m 644 "escriptori/$id.metainfo.xml" "$dades/metainfo/"
+cat > "$dades/doc/$nom/copyright" <<'FI'
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Source: https://github.com/asolans/reproductor-musica
+
+Files: *
+Copyright: 2026 Angel Solans
+License: GPL-3+
+ El text complet de la llicència és a /usr/share/common-licenses/GPL-3.
+FI
+
+cat > "$arrel/DEBIAN/control" <<FI
+Package: $nom
+Version: $versio
+Architecture: all
+Section: sound
+Priority: optional
+Maintainer: Angel Solans <2031738+asolans@users.noreply.github.com>
+Installed-Size: $(du -sk "$arrel/usr" | cut -f1)
+Depends: python3 (>= 3.13), python3-gi, python3-mutagen, gir1.2-gtk-4.0 (>= 4.18), gir1.2-adw-1 (>= 1.7), gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
+Homepage: https://github.com/asolans/reproductor-musica
+Description: reproductor i gestor de música centrat en la biblioteca
+ Mostra la música per caràtules o en una llista, llegeix els discos amb fitxers
+ .cue sense partir-los i permet classificar-los i afegir-hi notes, etiquetes i
+ estrelles. No modifica mai el contingut dels fitxers de música.
+FI
+# Sense això, Python hauria de recompilar el programa cada cop que s'obre.
+cat > "$arrel/DEBIAN/postinst" <<FI
+#!/bin/sh
+set -e
+[ "\$1" != configure ] || py3compile -p $nom
+FI
+cat > "$arrel/DEBIAN/prerm" <<FI
+#!/bin/sh
+set -e
+py3clean -p $nom
+FI
+chmod 755 "$arrel/DEBIAN/postinst" "$arrel/DEBIAN/prerm"
+fitxer=dist/${nom}_${versio}_all.deb
+dpkg-deb --root-owner-group --build "$arrel" "$fitxer" >/dev/null
+echo "Fet: $fitxer"

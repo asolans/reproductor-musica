@@ -5,3 +5,6 @@ __pycache__/
 
 # Dades de l'usuari: van dins de la carpeta de música, mai al repositori
 _reproductor-musica/
+
+# Paquets generats
+dist/

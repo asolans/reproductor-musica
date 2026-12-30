@@ -175,6 +175,12 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   - L'avís del primer cop queda desat a `config` (`avis_miniatura`). Els errors es mostren a la finestra visible.
   - Límit de GNOME amb Wayland: el programa no pot posar-la sempre visible ni triar on surt; sempre visible
     ho pot activar l'usuari amb Alt+Espai.
+- **Paquets** (`paquets/`): `fes-deb` i `fes-flatpak` els deixen a `dist/`, que no es puja al repositori.
+  - El `.deb` depèn del GTK, el GStreamer i el mutagen del sistema: incloure-ho tot serien uns 600 MB.
+  - El Flatpak fa servir `org.gnome.Platform` 51 (Python 3.14, GStreamer 1.28) i hi copia el mutagen de l'ordinador.
+    Les proves també passen a dins. En canviar d'entorn, cal tornar-les a passar.
+  - Per a una versió nova: canviar `__init__.py`, el `metainfo.xml` i els noms dels fitxers al `README`; fer els paquets,
+    provar-los, posar l'etiqueta `vX.Y` i crear la *release* a GitHub.
 - La versió és a `__init__.py`, i les dreceres que es mostren, a `ajuda.py`.
 - Mòduls a `reproductor_musica/`: `rutes` (on és cada cosa), `inici` (tria de la carpeta), `cue` (lector de `.cue`), `obres` (agrupació), `escaner`,
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
@@ -269,5 +275,6 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
   - decidir quan es fa públic;
   - [fet el 30 de desembre de 2026] repositori git local i `.gitignore`;
   - [fet el 30 de desembre de 2026] `README` amb les dependències i com instal·lar-lo;
-  - triar el format de la *release* i provar-la en un altre ordinador;
+  - [fet el 30 de desembre de 2026] format de la *release*: un `.deb` i un Flatpak;
+  - provar els paquets en un altre ordinador;
   - tornar a revisar que no s'hi publiqui res personal. El correu i el nom de l'ordinador ja s'han tret de l'historial.

@@ -330,11 +330,16 @@ def escaneja(biblioteca, progres=lambda fet, total: None, atura=lambda: False):
     if sobrants:
         biblioteca.esborra_carpetes(sobrants)
     pendents = [b for b in grups if antigues.get(b) != signatures[b]]
+    entrada = biblioteca.data_entrada()
     for i, base in enumerate(pendents):
         if atura():
             break
         try:
-            biblioteca.desa_carpeta(base, signatures[base], llegeix_carpeta(base, grups[base], arrel))
+            albums = llegeix_carpeta(base, grups[base], arrel)
+            if entrada:
+                for a in albums:
+                    a.afegit = entrada
+            biblioteca.desa_carpeta(base, signatures[base], albums)
         except Exception:  # un disc estrany no ha d'aturar tota la biblioteca
             log.exception("Error en llegir %s", base)
         progres(i + 1, len(pendents))

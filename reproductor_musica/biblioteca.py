@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
@@ -190,6 +191,15 @@ class Biblioteca:
     def esborra_carpetes(self, camins):
         with self.con:
             self.con.executemany("DELETE FROM carpeta WHERE cami=?", [(self.relatiu(c),) for c in camins])
+
+    def data_entrada(self):
+        """La data dels àlbums que entrin ara: sempre posterior a totes les desades.
+
+        None si la biblioteca és nova: llavors val la de creació de cada fitxer, perquè no quedin
+        tots iguals. Després no serveix: un CD baixat ahir i mogut avui aquí conserva la d'ahir.
+        """
+        ultima = self.con.execute("SELECT MAX(data) FROM incorporacio").fetchone()[0]
+        return None if ultima is None else max(int(time.time()), ultima + 1)
 
     def desa_carpeta(self, cami, signatura, albums):
         c, cami = self.con, self.relatiu(cami)

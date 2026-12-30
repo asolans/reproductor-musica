@@ -67,6 +67,24 @@ class Colleccions(unittest.TestCase):
         self.llegeix()
         self.assertEqual(self.a.afegit, 1000)
 
+    def test_els_nous_van_primers_encara_que_els_fitxers_siguin_vells(self):
+        def afegeix(nom, byte):
+            desti = self.musica / nom
+            shutil.copytree(self.musica / "Àlbum", desti)
+            for n in (1, 2):
+                f = desti / f"CD {n}" / f"so{n}.flac"
+                dades = bytearray(f.read_bytes())
+                dades[26:42] = bytes([byte + n]) * 16
+                f.write_bytes(dades)
+            self.llegeix_tots()
+            return os.path.basename(ordena_albums(self.c.albums, "afegit")[0].carpeta)
+        with mock.patch.object(escaner, "_data_creacio", return_value=1000):
+            self.assertEqual(afegeix("Zeta", 10), "Zeta")
+            self.assertEqual(afegeix("Omega", 20), "Omega")  # dins del mateix segon
+            with self.b.con as con:  # rellotge endarrerit
+                con.execute("UPDATE incorporacio SET data=data+100000")
+            self.assertEqual(afegeix("Sigma", 30), "Sigma")
+
     def test_edita_els_mateixos_objectes_i_desfa(self):
         p = self.a.pistes[0]
         desfer = self.aplica(canvis_pistes([p], {"titol": "Un"}))

@@ -230,8 +230,10 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
 - **Llistes automàtiques:** `llista.regles` desa en JSON `text`, `filtres`, `vista` (`albums` o
   `pistes`), `ordre` i `invers`; és NULL a les fetes a mà. Les pistes no es desen: les calcula
   `Colleccio.pistes_regles`.
-- **Data d'incorporació:** la de creació del fitxer en aquest disc, no la de modificació, que
-  canvia en etiquetar. Es desa el primer cop (`incorporacio`) i després ja no canvia.
+- **Data d'incorporació:** el moment en què l'escàner troba l'àlbum per primer cop, sempre posterior
+  a totes les desades (`Biblioteca.data_entrada`). La de creació del fitxer no serveix: un CD baixat
+  ahir i mogut avui a la biblioteca conserva la d'ahir. Només s'usa en llegir una biblioteca nova,
+  perquè no quedin tots iguals. Es desa a `incorporacio` i després ja no canvia, ni en etiquetar ni en moure.
 - Les correccions, les etiquetes, les notes, les llistes i les dates d'incorporació només són a `_reproductor-musica/`: una còpia de seguretat de la carpeta de
   música ja les inclou.
 - S'usa `playbin` i no `playbin3`, que es penjava en canviar de pista al final d'un disc.

@@ -162,6 +162,8 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
 - Cal tancar el programa abans de copiar la carpeta: en tancar, SQLite ho deixa tot a `biblioteca.db`.
 - **Menús amb el botó dret** (`menus.py`): un sol controlador per llista. S'han d'obrir dins del mateix
   clic i no poden canviar de mida un cop oberts, o GNOME els tanca; per això no tenen separadors.
+- **Selecció a la graella:** Ctrl+clic, Maj+clic (interval des de l'últim marcat), Ctrl+Maj+clic, Ctrl+A i Esc.
+  La graella no fa servir la selecció de GTK, sinó `Finestra._triats`. Dins de la cerca, Ctrl+A i Esc són del text.
 - **Reprendre on eres:** `config` desa `cua` (claus) i `sona` (posició a la cua i punt) en canviar de
   pista, en pausar i en tancar. En obrir, queda en pausa. Si estava aturat, no es recupera res.
 - **Reproducció:** sempre seguida i en ordre; repetir i aleatori, descartats (29 de desembre de 2026).

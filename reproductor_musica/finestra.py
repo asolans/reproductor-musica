@@ -18,7 +18,7 @@ from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
 from .categories import estrelles  # noqa: E402
 from .colleccio import (  # noqa: E402
-    ORDRES_ALBUM, Colleccio, canvis_estrelles, carrega_pistes, ordena_albums)
+    ORDRES_ALBUM, Colleccio, canvis_estrelles, carrega_pistes, interval, ordena_albums)
 from .disc import PaginaDisc  # noqa: E402
 from .editor import EditorAlbums, EditorNota, EditorPistes  # noqa: E402
 from .filtres import Filtres  # noqa: E402
@@ -26,7 +26,7 @@ from .ginys import GENERICA, NOTA, Imatge, etiqueta, plural  # noqa: E402
 from .inici import Benvinguda, tria_carpeta  # noqa: E402
 from .llista import Llista  # noqa: E402
 from .llistes import Entrada, Llistes, PaginaLlista, TriaLlista, contingut  # noqa: E402
-from .menus import menu_contextual, opcions_albums  # noqa: E402
+from .menus import clic_amb_tecles, menu_contextual, opcions_albums  # noqa: E402
 from .miniatura import Miniatura  # noqa: E402
 from .models import Model  # noqa: E402
 from .motor import ATURAT, PAUSA, Motor  # noqa: E402
@@ -111,6 +111,7 @@ class Finestra(Adw.ApplicationWindow):
         self._en_espera = []     # funcions que han d'esperar que s'aturi l'escaneig
         self._pendents = {}      # vista -> (dades, objectes tocats) encara per mostrar
         self._triats = set()     # claus dels àlbums seleccionats a la graella
+        self._ancora = None      # clau de l'àlbum on comença l'interval de Maj+clic
         self._cel_les = {}       # caixa visible -> àlbum
         self._carrega_num = 0    # descarta les càrregues que ja són velles
 
@@ -121,6 +122,11 @@ class Finestra(Adw.ApplicationWindow):
         self.graella.add_css_class("albums")
         self.graella.connect("activate", lambda _g, i: self._activa_album(self.model_albums.dades[i]))
         menu_contextual(self.graella, self._cel_les.get, self._opcions_album)
+        clic_amb_tecles(self.graella, self._cel_les.get, self._clic_seleccio)
+        # A la finestra i abans que ningú: la graella es queda Ctrl+A encara que no en faci res.
+        tecles = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        tecles.connect("key-pressed", self._tecla_seleccio)
+        self.add_controller(tecles)
         self.llista = Llista(self)
         self.llista.connect("ordre", lambda *_: self.filtra())
         self.llista.connect("seleccio", lambda *_: self._estat_edicio())
@@ -198,7 +204,7 @@ class Finestra(Adw.ApplicationWindow):
                                     tooltip_text="Nota de la pista seleccionada")
         capcalera.pack_end(self.boto_nota)
         self.seleccio = Gtk.ToggleButton(icon_name="selection-mode-symbolic",
-                                         tooltip_text="Selecciona àlbums per editar-los")
+                                         tooltip_text="Selecciona àlbums (Ctrl+clic, Maj+clic o Ctrl+A)")
         self.seleccio.connect("toggled", lambda *_: self._mode_seleccio())
         capcalera.pack_end(self.seleccio)
         self.filtres = Filtres(lambda camp: self.colleccio.recompte(
@@ -805,14 +811,56 @@ class Finestra(Adw.ApplicationWindow):
     def _mode_seleccio(self):
         if not self.seleccio.get_active():
             self._triats.clear()
+            self._ancora = None
         self._compta()
 
     def _activa_album(self, album):
         if not self.seleccio.get_active():
             self.obre_album(album)
             return
+        self._commuta_album(album)
+
+    def _commuta_album(self, album):
         self._triats ^= {album.clau}
+        self._ancora = album.clau
         self._compta()
+
+    def _clic_seleccio(self, album, ctrl, maj):
+        """Ctrl+clic: marca o desmarca. Maj+clic: tria l'interval; amb Ctrl, l'afegeix al que hi ha."""
+        self.seleccio.set_active(True)
+        # El focus surt de la cerca: si no, Ctrl+A i Esc hi anirien a parar.
+        for caixa, a in self._cel_les.items():
+            if a is album:
+                caixa.get_parent().grab_focus()
+                break
+        if not maj:
+            self._commuta_album(album)
+            return
+        claus = [a.clau for a in self.model_albums.dades]
+        if self._ancora not in claus:
+            self._ancora = album.clau
+        tram = interval(claus, self._ancora, album.clau)
+        self._triats = self._triats | tram if ctrl else tram
+        self._compta()
+
+    def _tecla_seleccio(self, _c, tecla, _codi, estat):
+        """Ctrl+A tria tots els àlbums que es veuen i Esc surt de la selecció."""
+        focus = self.get_focus()
+        if (self.navegacio.get_visible_page() is not self.inici or self.get_visible_dialog()
+                or self.vistes.get_visible_child_name() != "albums"
+                or isinstance(focus, Gtk.Editable) or focus and focus.get_ancestor(Gtk.Popover)):
+            return False
+        mods = estat & Gtk.accelerator_get_default_mod_mask()
+        if tecla == Gdk.KEY_Escape and not mods and self.seleccio.get_active():
+            self.seleccio.set_active(False)
+            return True
+        if Gdk.keyval_to_lower(tecla) == Gdk.KEY_a and mods == Gdk.ModifierType.CONTROL_MASK \
+                and self.model_albums.dades:
+            self.seleccio.set_active(True)
+            self._triats |= {a.clau for a in self.model_albums.dades}
+            self._compta()
+            return True
+        return False
 
     def _opcions_album(self, album):
         """Si l'àlbum és un dels seleccionats, el menú val per a tots."""

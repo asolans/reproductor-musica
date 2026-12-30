@@ -67,6 +67,23 @@ def menu_contextual(giny, troba, opcions):
     giny.add_controller(tecles)
 
 
+def clic_amb_tecles(giny, troba, funcio):
+    """Crida funcio(dada, ctrl, maj) amb Ctrl+clic i Maj+clic; el clic normal segueix el seu camí."""
+    def clicat(gest, _n, x, y):
+        estat = gest.get_current_event_state()
+        ctrl, maj = (bool(estat & m) for m in (Gdk.ModifierType.CONTROL_MASK, Gdk.ModifierType.SHIFT_MASK))
+        if not (ctrl or maj):
+            return
+        dada = _busca(giny.pick(x, y, Gtk.PickFlags.DEFAULT), giny, troba)
+        if dada is not None:
+            # Es reclama abans que la graella el rebi: si no, també obriria l'àlbum.
+            gest.set_state(Gtk.EventSequenceState.CLAIMED)
+            funcio(dada, ctrl, maj)
+    gest = Gtk.GestureClick(button=Gdk.BUTTON_PRIMARY, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+    gest.connect("pressed", clicat)
+    giny.add_controller(gest)
+
+
 def _nota(finestra, ambit, element):
     return ("Edita la nota…" if element.nota else "Escriu una nota…",
             lambda: EditorNota(finestra, ambit, element).present(finestra))

@@ -2,6 +2,7 @@
 from gi.repository import Adw, Gtk
 
 from . import __version__
+from .ginys import etiqueta
 
 _DRECERES = (
     ("Reproducció", (("Reprodueix o pausa", "<Control>space"), ("Pista següent", "<Control>Right"),
@@ -10,6 +11,9 @@ _DRECERES = (
     ("Biblioteca", (("Cerca (o comença a escriure)", "<Control>f"), ("Edita el disc o la selecció", "<Control>e"),
                     ("Menú de l'element", "<Shift>F10"), ("Torna enrere", "Escape"),
                     ("Actualitza la biblioteca", "F5"))),
+    ("Selecció d'àlbums", (("Marca o desmarca un àlbum", "Ctrl+clic"), ("Marca un interval", "Maj+clic"),
+                           ("Afegeix un interval a la selecció", "Ctrl+Maj+clic"),
+                           ("Marca tots els que es veuen", "<Control>a"), ("Surt de la selecció", "Escape"))),
     ("Dins d'una llista", (("Treu la selecció", "Delete"), ("Mou amunt", "<Alt>Up"), ("Mou avall", "<Alt>Down"))),
     ("Programa", (("Mostra aquestes dreceres", "F1"), ("Passa a miniatura", "<Control>w"),
                   ("Surt", "<Control>q"))),
@@ -22,7 +26,9 @@ def dreceres():
         grup = Adw.PreferencesGroup(title=titol)
         for text, tecles in files:
             fila = Adw.ActionRow(title=text)
-            fila.add_suffix(Gtk.ShortcutLabel(accelerator=tecles, valign=Gtk.Align.CENTER))
+            # ShortcutLabel no sap mostrar clics.
+            fila.add_suffix(etiqueta(tecles, "dim-label") if tecles.endswith("clic") else
+                            Gtk.ShortcutLabel(accelerator=tecles, valign=Gtk.Align.CENTER))
             grup.add(fila)
         pagina.add(grup)
     vista = Adw.ToolbarView(content=pagina)

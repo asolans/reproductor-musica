@@ -35,6 +35,14 @@ def ordena_albums(albums, ordre, invers=False):
     return sorted(plens, key=valor, reverse=descendent != invers) + buits
 
 
+def interval(claus, ancora, clau):
+    """Les claus entre l'àncora i la clau, totes dues incloses; sense àncora, només la clau."""
+    if ancora not in claus or clau not in claus:
+        return {clau}
+    i, j = sorted((claus.index(ancora), claus.index(clau)))
+    return set(claus[i:j + 1])
+
+
 ORDRES = {
     "compositor": lambda p: clau_ordre(p.compositor),
     "obra": lambda p: clau_ordre(p.obra),

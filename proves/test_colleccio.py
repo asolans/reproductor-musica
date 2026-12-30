@@ -18,7 +18,7 @@ from reproductor_musica.biblioteca import Album, Biblioteca, Pista  # noqa: E402
 from reproductor_musica.categories import descriu_regles, ordena  # noqa: E402
 from reproductor_musica.colleccio import (  # noqa: E402
     Colleccio, canvi_nota, canvis_album, canvis_estrelles, canvis_etiquetes, canvis_pistes, carrega_pistes,
-    ordena_albums, restaura)
+    interval, ordena_albums, restaura)
 from reproductor_musica.llistes import contingut, mou  # noqa: E402
 from reproductor_musica.models import Model  # noqa: E402
 from reproductor_musica.text import clau_ordre  # noqa: E402
@@ -495,6 +495,13 @@ class ModelLlista(unittest.TestCase):
         m.posa([])
         self.assertEqual(avisos, [(0, 0, 3), (1, 1, 1), (1, 1, 1), (0, 3, 0)])
         self.assertIsNone(m.get_item(0))
+
+    def test_interval(self):
+        claus = list("abcde")
+        self.assertEqual(interval(claus, "b", "d"), set("bcd"))
+        self.assertEqual(interval(claus, "d", "b"), set("bcd"))
+        self.assertEqual(interval(claus, None, "c"), {"c"})
+        self.assertEqual(interval(claus, "z", "c"), {"c"})  # l'àncora ja no es veu
 
     def test_tram_gran(self):
         m, mides = Model(), []

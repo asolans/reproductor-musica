@@ -245,6 +245,8 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   copia els àlbums a una biblioteca que ja existeix, al mateix camí relatiu, i no canvia res del que ja hi ha.
   - No es copia un àlbum si ja hi és (mateix àudio), si hi falten fitxers, si al seu lloc n'hi ha un de diferent o si a la mateixa
     carpeta n'hi ha un altre amb el mateix títol. El diàleg diu quins i per què. Els fitxers idèntics s'aprofiten.
+  - Per saber si dos fitxers són idèntics es llegeixen sencers cada cop (`copia._iguals`). No s'hi ha de fer servir `filecmp`:
+    recorda el resultat vell si el fitxer canvia però conserva la mida i la data.
   - Hi van les correccions, les notes, les etiquetes, les estrelles i les caràtules triades (`Biblioteca.copia_correccions`). Les
     llistes no. Els àlbums hi entren amb la data d'avui, com qualsevol altre de nou.
   - Si es cancel·la o falla durant la còpia, l'altra biblioteca queda com estava. Quan les dades ja hi són, no es desfà: si la

@@ -3,7 +3,6 @@
 Els fitxers conserven el camí a partir de la carpeta de música: així hi valen les mateixes claus i
 l'època i el país que es dedueixen de les carpetes. La biblioteca original només es llegeix.
 """
-import filecmp
 import logging
 import os
 import shutil
@@ -128,9 +127,17 @@ def prepara(arrel, tots, albums, pistes_de):
 
 
 def _iguals(a, b):
-    """No es fia de la data, que alguns discs arrodoneixen."""
-    return (os.path.isfile(b) and os.path.getsize(a) == os.path.getsize(b)
-            and filecmp.cmp(a, b, shallow=False))
+    """Llegeix sempre tot el contingut: no es fia de la data, que alguns discs arrodoneixen.
+
+    «filecmp» no serveix: recorda el resultat mentre no canviïn la mida ni la data.
+    """
+    if not os.path.isfile(b) or os.path.getsize(a) != os.path.getsize(b):
+        return False
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while tros := fa.read(_TROS):
+            if tros != fb.read(_TROS):
+                return False
+        return not fb.read(1)
 
 
 def prepara_afegir(arrel, tots, albums, pistes_de, desti):

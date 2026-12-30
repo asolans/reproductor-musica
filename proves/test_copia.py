@@ -193,6 +193,17 @@ class BibliotecaNova(unittest.TestCase):
         (self.desti / "Àlbum/Scans/front.jpg").write_bytes(b"x")  # iguals: s'aprofiten
         self.assertEqual(self.afegeix(self.album("Àlbum"))[1], 1)
 
+    def test_compara_el_contingut_encara_que_la_data_no_canvii(self):
+        a, b = self.d / "a", self.d / "b"
+        gran = b"x" * (copia._TROS + 1)
+        a.write_bytes(gran)
+        for contingut, esperat in ((gran, True), (gran[:-1] + b"y", False), (gran, True), (gran[:-1], False)):
+            b.write_bytes(contingut)
+            os.utime(b, (1000, 1000))
+            self.assertIs(copia._iguals(str(a), str(b)), esperat)
+        self.assertFalse(copia._iguals(str(a), str(self.d)))
+        self.assertFalse(copia._iguals(str(a), str(self.d / "no hi és")))
+
     def test_cancellar_o_fallar_en_afegir_conserva_la_biblioteca(self):
         a, v = self.album("Àlbum"), self.album("Vivaldi")
         imatge(self.d / "x.png")

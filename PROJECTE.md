@@ -265,8 +265,9 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **mode miniatura en tancar la finestra** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **valorar els àlbums amb estrelles** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
-  - decidir si el repositori és públic o privat, el nom i la llicència;
+  - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
+  - decidir quan es fa públic;
   - [fet el 30 de desembre de 2026] repositori git local i `.gitignore`;
-  - escriure un `README` amb les dependències i com instal·lar-lo;
+  - [fet el 30 de desembre de 2026] `README` amb les dependències i com instal·lar-lo;
   - triar el format de la *release* i provar-la en un altre ordinador;
-  - revisar que no s'hi publiqui res personal (per exemple, dades de l'equip en aquest document).
+  - tornar a revisar que no s'hi publiqui res personal. El correu i el nom de l'ordinador ja s'han tret de l'historial.

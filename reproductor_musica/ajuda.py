@@ -39,6 +39,6 @@ def dreceres():
 def quant_a():
     return Adw.AboutDialog(
         application_name="Reproductor de música", application_icon="cat.reproductor.Musica",
-        version=__version__,
+        version=__version__, copyright="© 2026 Angel Solans", license_type=Gtk.License.GPL_3_0,
         comments="Escolta, classifica i documenta la teva música. Llegeix els discos amb .cue "
                  "i no modifica mai el contingut dels fitxers de música.")

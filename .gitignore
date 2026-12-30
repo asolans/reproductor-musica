@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Dades de l'usuari: van dins de la carpeta de música, mai al repositori
+_reproductor-musica/

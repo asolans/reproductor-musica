@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Reproductor de música
+GenericName=Reproductor i gestor de música
+Comment=Escolta, classifica i documenta la teva música
+Exec=@EXEC@
+Icon=cat.reproductor.Musica
+Terminal=false
+StartupNotify=true
+StartupWMClass=cat.reproductor.Musica
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=música;àlbums;discos;CD;FLAC;cue;music;player;

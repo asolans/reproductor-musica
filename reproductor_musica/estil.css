@@ -1,0 +1,24 @@
+.caratula { border-radius: 8px; background: alpha(currentColor, .08); }
+.estrella { min-width: 28px; min-height: 28px; padding: 0; }
+.estrella.plena, .estrelles-album { color: var(--accent-color); }
+.caratula-petita { border-radius: 5px; background: alpha(currentColor, .08); }
+gridview.albums { padding: 18px; background: transparent; }
+gridview.albums > child { padding: 12px; border-radius: 14px; }
+.pista-numero { min-width: 28px; }
+.sona .pista-titol, .sona .pista-numero { color: var(--accent-color); font-weight: bold; }
+.barra { padding: 8px 14px; }
+.sona-text { color: var(--accent-color); font-weight: bold; }
+.filtre-actiu > button { color: var(--accent-color); background: alpha(var(--accent-bg-color), .18); }
+.triat .caratula { outline: 4px solid var(--accent-bg-color); outline-offset: 2px; }
+.triat .titol-album { color: var(--accent-color); }
+.pastilla { padding: 2px 10px; min-height: 0; border-radius: 99px; font-weight: normal; }
+.nota { background: alpha(currentColor, .06); border-radius: 10px; padding: 10px 12px; }
+.nota-pista { font-style: italic; color: var(--accent-color); }
+.nota-editor { background: transparent; }
+.boto-nota { opacity: .35; }
+.boto-nota:hover, .boto-nota:focus-visible, .boto-nota.amb-nota { opacity: 1; }
+.amb-nota { color: var(--accent-color); }
+.llista-escolta { background: transparent; padding: 12px; }
+.llista-escolta > row { border-radius: 10px; padding: 0 10px; }
+.deixa-abans { box-shadow: 0 -2px 0 var(--accent-bg-color); }
+.deixa-despres { box-shadow: 0 2px 0 var(--accent-bg-color); }

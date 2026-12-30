@@ -1,0 +1,255 @@
+# Reproductor-gestor de música
+
+Data: 29 de desembre de 2026 · Equip: Linux, GNOME
+
+## Objectiu
+Un reproductor per a Linux centrat en la biblioteca i les caràtules, a la manera
+del reproductor clàssic d'Apple a macOS: llista, etiquetatge i classificació,
+sense haver de passar sempre per llistes de reproducció.
+
+## Requisits
+- Escrit en Python.
+- Reprodueix múltiples formats.
+- Vista de caràtules i vista de llista ordenable.
+- Llegeix bé les etiquetes.
+- Llegeix els fitxers `.cue` sense partir el disc.
+- Permet etiquetar, classificar i documentar els àudios.
+- Llistes d'escolta opcionals.
+- Interfície actual.
+- Ocupa poc espai al sistema: tot el que es creï o s'instal·li va a `/home`.
+- **Una sola carpeta de música, portàtil:** el programa treballa amb una carpeta (i les que té a
+  dins) i hi desa tot el que descriu la música. Per canviar d'ordinador, de disc o de lloc n'hi
+  ha prou d'endur-se la carpeta i dir al programa on és.
+- **Rendiment:** ha de gestionar amb fluïdesa uns 1.000 CD; les proves es fan
+  amb 2.000 CD (40.000 pistes) per tenir marge. La música que hi ha ara a `~/Música` és només una mostra de prova.
+
+## Aprenentatges
+
+### Programes
+| Programa | Estat | Observacions |
+|---|---|---|
+| Quod Libet | Instal·lat i provat | Reprodueix bé. No identifica les pistes d'un FLAC amb `.cue` extern |
+| Strawberry | Descartat | Interfície antiga i flux de reproducció que no convenç. Llegeix `.cue` |
+| Tauon | No provat | Interfície actual i anuncia suport de `.cue`, però gira al voltant de llistes |
+| DeaDBeeF | No provat | Llegeix `.cue`, finestra configurable, aspecte sobri |
+| Audacious, qmmp | No provats | Lleugers; llegeixen `.cue`, són més reproductors que gestors |
+
+### Instal·lació
+- El sistema té molt poc espai; millor instal·lar a la carpeta personal (`~/Apps`).
+- No hi ha Flatpak instal·lat. El seu entorn GNOME pot ocupar prop d'1 GB.
+- No he trobat cap AppImage oficial de Quod Libet.
+
+### Equip (comprovat el 29 de desembre de 2026)
+- Sistema: 12 GB lliures de 22. `/home`: 826 GB lliures.
+- Ja hi ha Python 3.13, GTK 4, libadwaita 1.7, GStreamer 1.26 (FLAC, MP3, AAC, Opus),
+  SQLite i `mutagen`. No cal instal·lar res.
+- `mutagen` probablement va arribar amb Quod Libet: si es desinstal·la, cal comprovar-lo.
+
+### Mostra de prova: 13 àlbums, 17 FLAC amb `.cue`, 264 pistes
+- 15 dels 32 `.cue` són còpies en carpetes «Orig. cue» que no apunten a cap FLAC: s'ignoren.
+- Molts FLAC sencers porten el títol i el número de la pista 2: per a les pistes mana el `.cue`.
+- Hi ha àlbums repartits en carpetes CD1, CD2…: s'agrupen en un sol àlbum.
+- Les caràtules tenen noms i carpetes molt variats.
+
+### Fitxers `.cue`
+- Cas de prova: Corelli, Sonates op. 5 núm. 7-12 (Brüggen, Bylsma, Leonhardt),
+  un sol FLAC i sis pistes.
+- `INDEX 01` marca l'inici de cada pista, en format mm:ss:fotogrames (75 per segon).
+- `INDEX 00` és la pausa prèvia; altres índexs són subdivisions internes.
+- El nom de la línia `FILE` hauria de coincidir amb el del FLAC. Es toleren diferències de majúscules, extensió
+  i puntuació (aquesta, només si hi ha un únic candidat); si no es troba l'àudio, el `.cue` s'omet amb un avís.
+- Cal admetre UTF-8 i cp1252, i tolerar cometes tipogràfiques mal tancades.
+
+## Proposta
+
+### Disseny
+- **La biblioteca és el centre.** Graella de caràtules; en clicar un disc es veuen
+  les pistes i sona seguit.
+- **Vista de llista** amb columnes: compositor, intèrpret, obra, any.
+- **`.cue`:** cada entrada es mostra com una pista normal; el FLAC no es toca.
+- **Metadades pròpies** en una base de dades, sense modificar els originals. Les
+  correccions de l'usuari es desaran a part de les dades llegides, perquè tornar a
+  escanejar no les esborri. En els FLAC van lligades a l'empremta de l'àudio i es conserven
+  si es mou o es reanomena la carpeta; en els altres formats, a la ruta del fitxer. Els fitxers de música i els `.cue` no
+  es modifiquen mai (decidit el 29 de desembre de 2026): les correccions només es veuen en aquest reproductor.
+- **Model de dades:** àlbum → disc → obra → pista. Les obres es proposen a partir dels
+  títols i es podran corregir.
+- **Rols separats:** compositor, intèrprets i director.
+- **Reproducció contínua:** el FLAC sona seguit i només canvia la pista mostrada.
+- **Rendiment:** només es rellegeixen les carpetes que han canviat; les miniatures es
+  generen en segon pla i la graella només crea els elements visibles.
+
+### On es desa tot
+- Codi: aquesta carpeta.
+- Llançador i icona: `~/.local/share/applications/` i `~/.local/share/icons/`, posats per `./installa`.
+- Dades: `_reproductor-musica/`, dins de la carpeta de música:
+  - `biblioteca.db`: correccions, etiquetes, notes, llistes, dates d'incorporació i preferències.
+  - `caratules/`: còpia de les caràtules triades a mà.
+  - `miniatures/`: es pot esborrar sense perdre res.
+- A cada ordinador només es recorda quina és la carpeta: `~/.config/reproductor-musica/carpeta`.
+
+### Tecnologia proposada
+- Python 3, GTK4 (PyGObject) i GStreamer: amb GNOME, bona part ja hi deu ser.
+- SQLite per a la biblioteca.
+- `mutagen` per a les etiquetes.
+
+(La proposta inicial era PySide6 amb libmpv; es canvia per estalviar espai.)
+
+### Fases
+1. Llegir una carpeta amb `.cue`, mostrar caràtules i reproduir per pistes.
+2. Vista de llista, cerca, edició d'etiquetes (una o moltes pistes), tecles multimèdia i MPRIS.
+3. Classificació, notes i llistes opcionals.
+4. Acabats: llançador d'escriptori i altres detalls.
+5. Publicació: quan estigui més o menys a punt, pujar el programa a GitHub i fer-ne una *release*.
+
+### Dificultat
+Mitjana. El més delicat: el model de dades (obra, àlbum, pista, intèrpret, notes),
+la reproducció contínua entre pistes d'un `.cue` i la fluïdesa amb col·leccions grans.
+
+## On som (30 de desembre de 2026)
+Fases 1, 2 i 3 acabades, incloses les **llistes automàtiques**. La fase 4 també:
+llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors** i la **valoració amb estrelles**. El pas següent és
+fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
+
+**Últimes comprovacions**, amb una còpia de les dades i ratolí i teclat simulats:
+- Llistes automàtiques: aspecte revisat (també amb la finestra estreta) i mesurades amb 2.000 CD.
+- Arrossegar pistes dins d'una llista: una, diverses alhora i fins a la vora, on la llista es desplaça.
+- Tecles multimèdia: reprodueix/pausa, següent, anterior i atura.
+- «Obre la carpeta» obre el gestor de fitxers a la carpeta del disc.
+
+**Corregit de passada**
+- Cada disc, llista o diàleg de llistes obert quedava en memòria per sempre. Ara s'allibera en tancar-lo.
+- Amb filtres llargs, la finestra no es podia estrènyer: ara els botons passen a una altra línia.
+- Els avisos amb «Desfés» feien cua; ara només es veu l'últim.
+- Obrir els filtres d'una llista a la biblioteca és el doble de ràpid.
+
+**Per començar el xat vinent**
+- [ ] Fer-lo servir uns dies i anotar aquí el que calgui corregir.
+- El primer cop que s'obri, el programa demanarà la carpeta de música i la llegirà.
+- Els guions de prova i el generador de 2.000 CD eren temporals i no són al projecte; a «Com
+  funciona» hi ha com refer la sessió de prova.
+
+**Falta provar a mà:** el teclat i el ratolí físics, i escoltar-ho (les proves es fan sense so).
+
+## Com funciona
+- **Llançador:** `./installa` el posa al menú d'aplicacions i `./installa --treu` l'en treu. Si es
+  canvia de lloc la carpeta del codi, cal tornar-lo a executar. La carpeta no pot tenir cap `%` al nom.
+  Els originals són a `escriptori/`; el nom dels fitxers ha de ser l'identificador de l'aplicació,
+  `cat.reproductor.Musica`, perquè GNOME hi associï la finestra.
+- Obrir-la: des del menú d'aplicacions o amb `./reproductor`. Si la finestra sortís en blanc: `GSK_RENDERER=cairo ./reproductor`.
+- Proves: `python3 -m unittest discover -s proves`. Per provar la interfície sense tocar les
+  dades reals, cal canviar `XDG_CONFIG_HOME` i triar una còpia de la música (`cp -rs` la fa amb
+  enllaços, sense ocupar espai); per fer captures, `GSK_RENDERER=cairo GDK_DEBUG=no-vsync`.
+- Per provar-la sense obrir res a la pantalla: `dbus-run-session` amb `gnome-shell --headless
+  --unsafe-mode --virtual-monitor 1400x900` i un `XDG_RUNTIME_DIR` i `XDG_CONFIG_HOME` propis. El ratolí
+  i les tecles se simulen amb `org.gnome.Mutter.RemoteDesktop`; cal desactivar `enable-hot-corners`.
+  Amb `GDK_DEBUG=no-portals` i `ADW_DISABLE_PORTAL=1` no s'espera 25 s en obrir. El primer cop, el GNOME
+  mostra un diàleg de benvinguda que es queda les tecles: es tanca amb Retorn. Cap finestra no té el focus fins que hi ha un
+  teclat virtual: cal obrir la sessió de `RemoteDesktop` al principi i mantenir-la oberta.
+- Una pàgina tancada es buida (`allibera`, `desmunta`): el que s'hagi de cridar després, com un
+  «Desfés», no pot dependre de `self` de la pàgina o del diàleg.
+- **Camins:** a la base de dades són relatius a la carpeta de música, i també les claus `cami:` dels
+  àudios sense empremta. `Biblioteca` els converteix: a la resta del programa són absoluts.
+- **Carpeta de dades:** només es crea quan l'usuari tria la carpeta (`rutes.prepara`). Si en obrir
+  no es troba (disc desconnectat o carpeta moguda), es pregunta on és i no es crea res.
+- Canviar de carpeta tanca la finestra i n'obre una altra (`Aplicacio.obre`).
+- Cal tancar el programa abans de copiar la carpeta: en tancar, SQLite ho deixa tot a `biblioteca.db`.
+- **Menús amb el botó dret** (`menus.py`): un sol controlador per llista. S'han d'obrir dins del mateix
+  clic i no poden canviar de mida un cop oberts, o GNOME els tanca; per això no tenen separadors.
+- **Reprendre on eres:** `config` desa `cua` (claus) i `sona` (posició a la cua i punt) en canviar de
+  pista, en pausar i en tancar. En obrir, queda en pausa. Si estava aturat, no es recupera res.
+- **Reproducció:** sempre seguida i en ordre; repetir i aleatori, descartats (29 de desembre de 2026).
+- **Miniatura** (`miniatura.py`): la ✕ i Ctrl+W amaguen la finestra principal i en mostren una de petita; la
+  música no es talla. Si no hi ha cap pista carregada, la ✕ tanca de debò.
+  - Es tanca de debò amb «Surt» (botó de la capçalera, menú principal i miniatura), Ctrl+Q, i Alt+F4 a la miniatura. Des del codi, sempre
+    amb `Finestra.surt()`: `close()` només passa a miniatura. Per mostrar la finestra gran, `Finestra.amplia()`.
+  - Obrir el programa des del menú d'aplicacions torna a la finestra gran.
+  - L'avís del primer cop queda desat a `config` (`avis_miniatura`). Els errors es mostren a la finestra visible.
+  - Límit de GNOME amb Wayland: el programa no pot posar-la sempre visible ni triar on surt; sempre visible
+    ho pot activar l'usuari amb Alt+Espai.
+- La versió és a `__init__.py`, i les dreceres que es mostren, a `ajuda.py`.
+- Mòduls a `reproductor_musica/`: `rutes` (on és cada cosa), `inici` (tria de la carpeta), `cue` (lector de `.cue`), `obres` (agrupació), `escaner`,
+  `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
+  (miniatures), `motor` (GStreamer), `mpris` (tecles multimèdia) i la interfície:
+  `finestra`, `disc`, `llista` (vista de pistes), `llistes` (d'escolta), `filtres`, `editor`, `models`, `ginys`,
+  `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
+- Si es canvia la manera de llegir els discos, cal canviar `VERSIO` a `escaner.py`. Si es
+  canvien les taules, `VERSIO_ESQUEMA` a `biblioteca.py`: només s'esborren les taules
+  de `_DERIVADES`, mai les que contenen feina de l'usuari.
+- **Classificació:** època, país i gènere (categories fixes) i etiquetes lliures, per àlbum.
+  L'època i el país es dedueixen de les carpetes («Itàlia», «Romanticisme»…) i es poden
+  corregir. Les llistes de noms coneguts són a `categories.py`.
+- **Filtres:** dins d'una categoria val qualsevol dels valors triats; entre categories s'han
+  de complir totes; de les etiquetes, també totes.
+  - **Compositor:** mira el de cada pista, no el resum de l'àlbum. A la vista de pistes i a les llistes
+    automàtiques només surten les del compositor triat; el recompte és d'àlbums.
+  - A partir de 13 valors, qualsevol desplegable té un camp de cerca (`AMB_CERCA`).
+- **Estrelles:** d'1 a 5 per àlbum, desades com a camp propi de `correccio` (`estrelles`, text). Es posen a la fitxa o
+  amb «Valora…» al menú del botó dret, també a uns quants àlbums alhora. Clicar la valoració actual la treu. Es veuen a la
+  graella i serveixen per filtrar, ordenar i fer llistes automàtiques. «Torna a les dades llegides» no les esborra.
+- **Notes:** per àlbum i per pista, com un camp més de `correccio`. Es cerquen i es filtren;
+  «Torna a les dades llegides» no les esborra, i tampoc les etiquetes.
+- **Llistes d'escolta:** `llista` i `llista_pista`. Cada posició desa la clau de l'àudio i un
+  text descriptiu, que es mostra si algun dia el fitxer no es troba. En reproduir, la cua és
+  una còpia: els canvis posteriors a la llista no afecten el que ja sona.
+- **Llistes automàtiques:** `llista.regles` desa en JSON `text`, `filtres`, `vista` (`albums` o
+  `pistes`), `ordre` i `invers`; és NULL a les fetes a mà. Les pistes no es desen: les calcula
+  `Colleccio.pistes_regles`.
+- **Data d'incorporació:** la de creació del fitxer en aquest disc, no la de modificació, que
+  canvia en etiquetar. Es desa el primer cop (`incorporacio`) i després ja no canvia.
+- Les correccions, les etiquetes, les notes, les llistes i les dates d'incorporació només són a `_reproductor-musica/`: una còpia de seguretat de la carpeta de
+  música ja les inclou.
+- S'usa `playbin` i no `playbin3`, que es penjava en canviar de pista al final d'un disc.
+
+### Rendiment amb 2.000 CD simulats (40.000 pistes)
+| Mesura | Resultat |
+|---|---|
+| Obrir, amb la biblioteca ja llegida | uns 2 s |
+| Cercar | 15-350 ms segons els resultats |
+| Ordenar, filtrar o editar | 0,3-0,5 s |
+| Obrir una llista a mà de 8.000 pistes | 0,2 s |
+| Moure'n una pista | 0,1 s |
+| Obrir una llista automàtica (de 1.000 a 35.000 pistes) | 0,25-0,35 s |
+| Editar un àlbum amb una d'oberta | 0,2-0,3 s |
+| Obrir-ne els filtres a la biblioteca | 0,4 s |
+| Memòria, mesura anterior | 400-650 MB |
+| Memòria, obrint només llistes automàtiques | 200 MB, amb un pic de 360 |
+
+Els fitxers simulats són petits i en memòria: el primer escaneig real serà més lent.
+
+## Pendent
+- [x] Comprovar quines dependències ja hi ha instal·lades.
+- [x] Decidir la mida de la col·lecció: uns 1.000 CD.
+- [x] Escriure la primera versió (fase 1): graella, pistes i reproducció.
+- [x] Fase 2: llista ordenable, cerca, edició d'àlbums i pistes, tecles multimèdia i MPRIS.
+- [ ] Provar-la amb la col·lecció completa.
+- [x] Decidir si cal escriure les correccions dins dels fitxers de música: no, només al reproductor.
+- [x] Fase 3, primera part: categories, etiquetes, filtres, ordre dels àlbums i botó per obrir la carpeta.
+- [x] Fase 3, segona part: notes per àlbum i per pista.
+- [x] Fase 3, tercera part: llistes d'escolta fetes a mà.
+- [x] Fase 3, quarta part: llistes automàtiques.
+- [x] Totes les dades dins de la carpeta de música, amb camins relatius.
+- [x] Fase 4, primera part: llançador d'escriptori amb icona.
+- [x] Fase 4, segona part: menús amb el botó dret, reprendre on eres, mida de la finestra, dreceres i «Quant a».
+- [ ] Possible millora: **recol·locar les carpetes dels CD des del programa**, un a un o per blocs
+  (una carpeta amb tot el que té a dins), i que els camins s'actualitzin a la biblioteca.
+  - Mou carpetes de lloc dins de la carpeta de música; el contingut dels fitxers no es toca.
+  - Ara, si es mouen a mà, els FLAC amb empremta conserven correccions, notes i llistes, però els altres formats
+    les perden, perquè van lligades al camí. Fent-ho des del programa, s'hi actualitzarien les claus `cami:`.
+  - Cal preveure: no sobreescriure mai una carpeta que ja existeixi, poder-ho desfer, què passa si
+    s'interromp a mitges o si sona una pista del disc, i que l'època i el país es dedueixen de les carpetes.
+- [ ] Prestació: **esborrar àlbums de la col·lecció**: n'elimina el registre i els fitxers.
+  - Seria l'única acció que esborra fitxers de música; la norma de no modificar-ne el contingut es manté.
+  - Cal decidir: si els fitxers van a la paperera o s'esborren del tot, i si amb el registre
+    també se'n van les correccions, les etiquetes, les notes i les entrades a les llistes.
+  - Cal preveure: demanar confirmació, carpetes que contenen més d'un àlbum o altres fitxers,
+    àlbums repartits en CD1, CD2…, i què passa si en sona una pista.
+- [x] Prestació: **filtre per compositors** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **mode miniatura en tancar la finestra** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **valorar els àlbums amb estrelles** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
+  - decidir si el repositori és públic o privat, el nom i la llicència;
+  - [fet el 30 de desembre de 2026] repositori git local i `.gitignore`;
+  - escriure un `README` amb les dependències i com instal·lar-lo;
+  - triar el format de la *release* i provar-la en un altre ordinador;
+  - revisar que no s'hi publiqui res personal (per exemple, dades de l'equip en aquest document).

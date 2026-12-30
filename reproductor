@@ -1,0 +1,5 @@
+#!/bin/sh
+# Obre el reproductor des de qualsevol carpeta.
+# Les caràtules fragmenten molt la memòria si malloc no la torna al sistema.
+export MALLOC_MMAP_THRESHOLD_=131072 MALLOC_ARENA_MAX=2
+cd "$(dirname "$(readlink -f "$0")")" && exec python3 -m reproductor_musica "$@"

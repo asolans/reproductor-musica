@@ -1,0 +1,121 @@
+"""Menús amb el botó dret (o Maj+F10) sobre àlbums i pistes."""
+import os
+
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
+
+from .editor import EditorAlbums, EditorNota, EditorPistes
+from .ginys import Estrelles, plural
+
+
+def _busca(w, giny, troba):
+    """La dada del lloc clicat: de la peça mateixa, d'una de dins o d'una que la conté."""
+    while w and w is not giny:
+        dins = w
+        while dins:
+            if (dada := troba(dins)) is not None:
+                return dada
+            dins = dins.get_first_child()
+        w = w.get_parent()
+    return None
+
+
+def menu_contextual(giny, troba, opcions):
+    """Un sol controlador per a tota la llista, encara que tingui milers de files.
+
+    troba(peça) -> dada o None; opcions(dada) -> llista de (text, funció).
+
+    Sense separadors: GTK els afegeix quan el menú ja és obert, i aleshores surt tallat o GNOME el
+    tanca. Cal obrir-lo dins del mateix clic, perquè més tard GNOME tampoc no l'accepta.
+    """
+    def mostra(dada, x, y):
+        model, accions = Gio.Menu(), Gio.SimpleActionGroup()
+        for i, (text, funcio) in enumerate(opcions(dada)):
+            accio = Gio.SimpleAction(name=f"a{i}")
+            accio.connect("activate", lambda _a, _p, f=funcio: f())
+            accions.add_action(accio)
+            model.append(text, f"menu.a{i}")
+        menu = Gtk.PopoverMenu(menu_model=model, has_arrow=False, halign=Gtk.Align.START)
+        menu.insert_action_group("menu", accions)
+        menu.set_parent(giny)
+        zona = Gdk.Rectangle()
+        zona.x, zona.y, zona.width, zona.height = int(x), int(y), 1, 1
+        menu.set_pointing_to(zona)
+        # L'acció s'executa després de «closed»: si es tragués ara, es perdria.
+        menu.connect("closed", lambda m: GLib.idle_add(m.unparent))
+        menu.popup()
+
+    def clicat(gest, _n, x, y):
+        dada = _busca(giny.pick(x, y, Gtk.PickFlags.DEFAULT), giny, troba)
+        if dada is not None:
+            gest.set_state(Gtk.EventSequenceState.CLAIMED)
+            mostra(dada, x, y)
+
+    def teclat(*_):
+        focus = giny.get_root().get_focus()
+        dada = _busca(focus, giny, troba)
+        if dada is None:
+            return False
+        _, punt = focus.compute_point(giny, Graphene.Point().init(24, focus.get_height() / 2))
+        mostra(dada, punt.x, punt.y)
+        return True
+    gest = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+    gest.connect("pressed", clicat)
+    giny.add_controller(gest)
+    tecles = Gtk.ShortcutController()
+    tecles.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string("<Shift>F10|Menu"),
+                                         Gtk.CallbackAction.new(teclat)))
+    giny.add_controller(tecles)
+
+
+def _nota(finestra, ambit, element):
+    return ("Edita la nota…" if element.nota else "Escriu una nota…",
+            lambda: EditorNota(finestra, ambit, element).present(finestra))
+
+
+def _valora(finestra, albums):
+    """Tria les estrelles d'un o més àlbums. És un diàleg perquè al menú serien sis línies més."""
+    comunes = {int(a.estrelles or 0) for a in albums}
+    d = Adw.AlertDialog(heading="Valora l'àlbum" if len(albums) == 1 else
+                        f"Valora {plural(len(albums), 'àlbum', 'àlbums')}",
+                        body=albums[0].titol if len(albums) == 1 else "", close_response="cancela")
+
+    def tria(n):
+        d.close()
+        finestra.valora(albums, n)
+    estrelles = Estrelles(comunes.pop() if len(comunes) == 1 else 0, tria)
+    estrelles.set_halign(Gtk.Align.CENTER)
+    d.set_extra_child(estrelles)
+    d.add_response("cancela", "Cancel·la")
+    if any(a.estrelles for a in albums):
+        d.add_response("treu", "Treu la valoració")
+    d.connect("response", lambda _d, r: finestra.valora(albums, 0) if r == "treu" else None)
+    d.present(finestra)
+
+
+def opcions_albums(finestra, albums):
+    un = albums[0] if len(albums) == 1 else None
+    quins = "l'àlbum" if un else plural(len(albums), "àlbum", "àlbums")
+    opcions = [("Reprodueix", lambda: finestra.motor.reprodueix(finestra.pistes_de(albums))),
+               (f"Edita {quins}…", lambda: EditorAlbums(finestra, albums).present(finestra))]
+    opcions.append(("Valora…", lambda: _valora(finestra, albums)))
+    if un:
+        opcions.append(_nota(finestra, "album", un))
+    opcions.append(("Afegeix a una llista…", lambda: finestra.tria_llista(finestra.pistes_de(albums))))
+    if un:
+        opcions.append(("Obre la carpeta", lambda: finestra.obre_fitxer(un.carpeta)))
+    return opcions
+
+
+def opcions_pistes(finestra, pistes, reprodueix, mostra_album=True):
+    una = pistes[0] if len(pistes) == 1 else None
+    quines = "la pista" if una else plural(len(pistes), "pista", "pistes")
+    opcions = [("Reprodueix", reprodueix),
+               (f"Edita {quines}…", lambda: EditorPistes(finestra, pistes).present(finestra))]
+    if una:
+        opcions.append(_nota(finestra, "pista", una))
+    opcions.append(("Afegeix a una llista…", lambda: finestra.tria_llista(pistes)))
+    if una:
+        if mostra_album:
+            opcions.append(("Mostra l'àlbum", lambda: finestra.obre_album(una.album)))
+        opcions.append(("Obre la carpeta", lambda: finestra.obre_fitxer(os.path.dirname(una.fitxer))))
+    return opcions

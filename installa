@@ -1,0 +1,45 @@
+#!/bin/sh
+# Posa el reproductor al menú d'aplicacions de l'usuari. Amb --treu, l'en treu.
+# Si es canvia de lloc aquesta carpeta, cal tornar-lo a executar.
+set -e
+id=cat.reproductor.Musica
+aqui=$(dirname "$(readlink -f "$0")")
+dades=${XDG_DATA_HOME:-$HOME/.local/share}
+aplicacions=$dades/applications
+icones=$dades/icons/hicolor
+
+refresca() {
+    # Sense aquestes eines també funciona; el menú només triga una mica més a adonar-se'n.
+    update-desktop-database -q "$aplicacions" 2>/dev/null || true
+    if [ -f "$icones/icon-theme.cache" ]; then
+        gtk-update-icon-cache -q -f -t "$icones" 2>/dev/null || touch "$icones"
+    fi
+}
+
+case ${1-} in
+--treu)
+    rm -f "$aplicacions/$id.desktop" "$icones/scalable/apps/$id.svg"
+    refresca
+    echo "Tret del menú d'aplicacions. La música i les seves dades no s'han tocat."
+    ;;
+"")
+    mkdir -p "$aplicacions" "$icones/scalable/apps"
+    cp "$aqui/escriptori/$id.svg" "$icones/scalable/apps/$id.svg"
+    # El camí pot tenir espais o símbols: els protegeix com demana el format .desktop.
+    REPRODUCTOR=$aqui/reproductor python3 - "$aqui/escriptori/$id.desktop" "$aplicacions/$id.desktop" <<'PY'
+import os, re, sys
+cami = re.sub(r'(["`$\\])', r'\\\1', os.environ["REPRODUCTOR"]).replace("%", "%%")
+exec_ = '"%s"' % cami.replace("\\", "\\\\")
+with open(sys.argv[1], encoding="utf-8") as f:
+    text = f.read().replace("@EXEC@", exec_)
+with open(sys.argv[2], "w", encoding="utf-8") as f:
+    f.write(text)
+PY
+    refresca
+    echo "Fet: el trobaràs al menú d'aplicacions com a «Reproductor de música»."
+    ;;
+*)
+    echo "Ús: ./installa [--treu]" >&2
+    exit 2
+    ;;
+esac

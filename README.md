@@ -4,7 +4,7 @@ Reproductor i gestor de música per a Linux, centrat en la biblioteca i les car�
 per a col·leccions grans de discos, sobretot de música clàssica, i llegeix els fitxers `.cue`
 sense haver de partir el disc. La interfície és en català.
 
-**Versió 0.11.** Encara s'ha de provar a fons amb una col·lecció completa.
+**Versió 0.12.** Encara s'ha de provar a fons amb una col·lecció completa.
 
 ## Què fa
 
@@ -31,7 +31,7 @@ Funciona a banda del sistema, amb el seu propi entorn GNOME. Si encara no el ten
 Flathub el primer cop i ocupa entre 1 i 2 GB. És per a ordinadors de 64 bits (x86_64).
 
 ```sh
-flatpak install --user ./reproductor-musica_0.11_x86_64.flatpak
+flatpak install --user ./reproductor-musica_0.12_x86_64.flatpak
 ```
 
 Per seguretat, només pot veure la carpeta personal i els discos muntats a `/media`, `/run/media` i `/mnt`.
@@ -41,7 +41,7 @@ Per seguretat, només pot veure la carpeta personal i els discos muntats a `/med
 Ocupa molt poc, perquè fa servir el GTK i el GStreamer del sistema. `apt` instal·la el que hi falti.
 
 ```sh
-sudo apt install ./reproductor-musica_0.11_all.deb
+sudo apt install ./reproductor-musica_0.12_all.deb
 ```
 
 ### Des del codi

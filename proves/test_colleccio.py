@@ -2,6 +2,7 @@
 import shutil
 import sqlite3
 import unittest
+from unittest import mock
 
 import test_nucli  # el seu Escaner prepara un àlbum de prova amb dos CD
 
@@ -9,7 +10,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from reproductor_musica import escaner, rutes  # noqa: E402
+from reproductor_musica import esborra, escaner, rutes  # noqa: E402
 from reproductor_musica.biblioteca import Album, Biblioteca, Pista  # noqa: E402
 from reproductor_musica.categories import descriu_regles, ordena  # noqa: E402
 from reproductor_musica.colleccio import (  # noqa: E402
@@ -235,6 +236,100 @@ class LlistesEscolta(Colleccions):
         for quins, desti, esperat in (([0], 5, "bcdea"), ([4], 0, "eabcd"), ([1, 3], 3, "acbde"),
                                       ([1, 2], 2, "abcde"), ([0, 4], 2, "baecd"), ([2], 3, "abcde")):
             self.assertEqual("".join(mou("abcde", quins, desti)), esperat, (quins, desti))
+
+
+class Esborrar(Colleccions):
+    locals().update({n: None for n in dir(Colleccions) if n.startswith("test_")})
+
+    def camins(self, albums):
+        pla = esborra.prepara(str(self.musica), albums)
+        return sorted(c.removeprefix(f"{self.musica}/") for c in pla.camins), pla
+
+    def test_carpeta_sencera(self):
+        camins, pla = self.camins([self.a])
+        self.assertEqual((camins, pla.compartida), (["Àlbum"], False))
+        self.assertEqual(pla.fitxers, 7)
+
+    def test_mai_l_arrel(self):
+        for f in (self.musica / "Àlbum" / "CD 1").iterdir():
+            shutil.copy(f, self.musica)
+        shutil.rmtree(self.musica / "Àlbum")
+        (self.musica / "llista.txt").write_text("meu")
+        self.llegeix()
+        camins, _ = self.camins([self.a])
+        self.assertEqual(camins, ["so1.cue", "so1.flac"])
+
+    def test_carpeta_amb_altra_musica(self):
+        base = self.musica / "Àlbum"
+        for nom in ("altre.flac", "no_llegit.dsf", "video.mkv"):
+            with self.subTest(nom):
+                (base / nom).write_bytes((base / "CD 1" / "so1.flac").read_bytes())
+                camins, pla = self.camins([self.a])  # tot i no haver-se rellegit encara
+                self.assertEqual((camins, pla.compartida), (["Àlbum/CD 1", "Àlbum/CD 2"], True))
+                (base / nom).unlink()
+        (base / "CD 1" / "altre.mp3").write_bytes(b"x")
+        self.assertEqual(self.camins([self.a])[0], ["Àlbum/CD 1/so1.cue", "Àlbum/CD 1/so1.flac", "Àlbum/CD 2"])
+
+    def test_dos_albums_a_la_mateixa_carpeta(self):
+        junts = self.musica / "Junts"
+        junts.mkdir()
+        for n in (1, 2):
+            for ext in ("flac", "cue"):
+                (self.musica / "Àlbum" / f"CD {n}" / f"so{n}.{ext}").rename(junts / f"so{n}.{ext}")
+            c = junts / f"so{n}.cue"
+            c.write_text(c.read_text().replace("Disc de prova", f"Obra {'AB'[n - 1]}"))
+        shutil.rmtree(self.musica / "Àlbum")
+        self.llegeix_tots()
+        self.assertEqual(len(self.c.albums), 2)
+        self.assertEqual(self.camins(self.c.albums[:1])[0], ["Junts/so1.cue", "Junts/so1.flac"])
+        self.assertEqual(self.camins(self.c.albums)[0], ["Junts"])
+
+    def test_un_album_dins_de_la_carpeta_d_un_altre(self):
+        dins = self.musica / "Àlbum" / "Bonus"
+        dins.mkdir()
+        shutil.copy(self.musica / "Àlbum" / "CD 1" / "so1.flac", dins / "bonus.flac")
+        (dins / "meu.wma").write_bytes(b"x")
+        self.llegeix_tots()
+        (dins / "nou.dsf").write_bytes(b"x")
+        camins, pla = self.camins(self.c.albums)
+        self.assertEqual(camins, ["Àlbum/Bonus/bonus.flac", "Àlbum/Bonus/meu.wma", "Àlbum/CD 1", "Àlbum/CD 2"])
+        self.assertEqual(pla.fitxers, 6)
+
+    def test_oblida_tot_menys_les_copies(self):
+        shutil.copytree(self.musica / "Àlbum", self.musica / "Còpia")
+        imatge = self.d / "x.png"
+        imatge.write_bytes(b"imatge")
+        self.llegeix_tots()
+        a, b = self.c.albums
+        self.b.desa_correccions(canvis_estrelles([a], 5) + canvi_nota("pista", a.pistes[1], "Meva")
+                                + [("album", a.clau, "caratula", str(imatge))])
+        llista = self.b.crea_llista("L", contingut(a.pistes[:1]))
+
+        def queden():
+            return [self.b.con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                    for t in ("album", "correccio", "incorporacio")]
+        self.b.oblida([a])
+        self.assertEqual(queden(), [1, 3, 1])  # l'altra còpia encara fa servir les dades
+        self.b.oblida([b])
+        self.assertEqual(queden(), [0, 0, 0])
+        self.assertEqual(list(rutes.caratules(self.musica).iterdir()), [])
+        self.assertEqual(len(self.b.contingut_llista(llista)), 1)
+
+    def test_si_falla_no_esborra_res(self):
+        class Fitxer:
+            def trash(self, _):
+                raise esborra.GLib.Error.new_literal(esborra.Gio.io_error_quark(), "no",
+                                                     esborra.Gio.IOErrorEnum.NOT_SUPPORTED)
+
+        class Gio:
+            io_error_quark, IOErrorEnum = esborra.Gio.io_error_quark, esborra.Gio.IOErrorEnum
+
+            class File:
+                new_for_path = staticmethod(lambda _c: Fitxer())
+        _, pla = self.camins([self.a])
+        with mock.patch.object(esborra, "Gio", Gio):
+            self.assertEqual(esborra.a_la_paperera(pla), "Aquest disc no té paperera")
+        self.assertFalse(esborra.falten(self.a))
 
 
 class Ordre(unittest.TestCase):

@@ -70,8 +70,8 @@ sense haver de passar sempre per llistes de reproducció.
 - **Metadades pròpies** en una base de dades, sense modificar els originals. Les
   correccions de l'usuari es desaran a part de les dades llegides, perquè tornar a
   escanejar no les esborri. En els FLAC van lligades a l'empremta de l'àudio i es conserven
-  si es mou o es reanomena la carpeta; en els altres formats, a la ruta del fitxer. Els fitxers de música i els `.cue` no
-  es modifiquen mai (decidit el 29 de desembre de 2026): les correccions només es veuen en aquest reproductor.
+  si es mou o es reanomena la carpeta; en els altres formats, a la ruta del fitxer. El contingut dels fitxers de música i dels `.cue` no
+  es modifica mai (decidit el 29 de desembre de 2026): les correccions només es veuen en aquest reproductor.
 - **Model de dades:** àlbum → disc → obra → pista. Les obres es proposen a partir dels
   títols i es podran corregir.
 - **Rols separats:** compositor, intèrprets i director.
@@ -108,7 +108,7 @@ la reproducció contínua entre pistes d'un `.cue` i la fluïdesa amb col·lecci
 
 ## On som (30 de desembre de 2026)
 Fases 1, 2 i 3 acabades, incloses les **llistes automàtiques**. La fase 4 també:
-llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors** i la **valoració amb estrelles**. El pas següent és
+llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors**, la **valoració amb estrelles**, i es poden **esborrar àlbums**. El pas següent és
 fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
 
 **Últimes comprovacions**, amb una còpia de les dades i ratolí i teclat simulats:
@@ -130,6 +130,12 @@ fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
   funciona» hi ha com refer la sessió de prova.
 
 **Falta provar a mà:** el teclat i el ratolí físics, i escoltar-ho (les proves es fan sense so).
+
+## Manera de treballar
+Tasca ordinària després de cada millora, sense que calgui demanar-ho:
+1. Passar totes les proves.
+2. Actualitzar aquest document.
+3. Fer un commit al repositori local, un per millora. Pujar-lo a GitHub és a part (fase 5).
 
 ## Com funciona
 - **Llançador:** `./installa` el posa al menú d'aplicacions i `./installa --treu` l'en treu. Si es
@@ -172,7 +178,7 @@ fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
   (miniatures), `motor` (GStreamer), `mpris` (tecles multimèdia) i la interfície:
   `finestra`, `disc`, `llista` (vista de pistes), `llistes` (d'escolta), `filtres`, `editor`, `models`, `ginys`,
-  `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
+  `esborra` (paperera), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
 - Si es canvia la manera de llegir els discos, cal canviar `VERSIO` a `escaner.py`. Si es
   canvien les taules, `VERSIO_ESQUEMA` a `biblioteca.py`: només s'esborren les taules
   de `_DERIVADES`, mai les que contenen feina de l'usuari.
@@ -187,6 +193,15 @@ fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
 - **Estrelles:** d'1 a 5 per àlbum, desades com a camp propi de `correccio` (`estrelles`, text). Es posen a la fitxa o
   amb «Valora…» al menú del botó dret, també a uns quants àlbums alhora. Clicar la valoració actual la treu. Es veuen a la
   graella i serveixen per filtrar, ordenar i fer llistes automàtiques. «Torna a les dades llegides» no les esborra.
+- **Esborrar àlbums** (`esborra.py`, al menú del botó dret i a la fitxa): és l'única acció que treu fitxers de música.
+  - Els fitxers van a la paperera, amb confirmació. Si el disc no en té, no s'esborra res.
+  - Les notes, les estrelles, les etiquetes, les correccions i la caràtula triada s'esborren del tot, sense «Desfés»
+    (decidit el 30 de desembre de 2026). Si hi ha una altra còpia del mateix àudio, es conserven per a la còpia.
+  - Una carpeta només hi va sencera si no conté cap àudio d'un altre àlbum, encara que sigui d'un format que el programa
+    no llegeix. Si en conté, només se'n treuen els àudios, els `.cue` i les carpetes de CD de l'àlbum; les imatges es queden.
+    La carpeta de música mai no hi va sencera.
+  - Si en sona una pista, la música s'atura. A les llistes fetes a mà, les pistes queden com a no trobades.
+  - Si alguna cosa falla, els àlbums que encara tenen àudio conserven totes les dades.
 - **Notes:** per àlbum i per pista, com un camp més de `correccio`. Es cerquen i es filtren;
   «Torna a les dades llegides» no les esborra, i tampoc les etiquetes.
 - **Llistes d'escolta:** `llista` i `llista_pista`. Cada posició desa la clau de l'àudio i un
@@ -238,12 +253,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
     les perden, perquè van lligades al camí. Fent-ho des del programa, s'hi actualitzarien les claus `cami:`.
   - Cal preveure: no sobreescriure mai una carpeta que ja existeixi, poder-ho desfer, què passa si
     s'interromp a mitges o si sona una pista del disc, i que l'època i el país es dedueixen de les carpetes.
-- [ ] Prestació: **esborrar àlbums de la col·lecció**: n'elimina el registre i els fitxers.
-  - Seria l'única acció que esborra fitxers de música; la norma de no modificar-ne el contingut es manté.
-  - Cal decidir: si els fitxers van a la paperera o s'esborren del tot, i si amb el registre
-    també se'n van les correccions, les etiquetes, les notes i les entrades a les llistes.
-  - Cal preveure: demanar confirmació, carpetes que contenen més d'un àlbum o altres fitxers,
-    àlbums repartits en CD1, CD2…, i què passa si en sona una pista.
+- [x] Prestació: **esborrar àlbums de la col·lecció** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **filtre per compositors** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **mode miniatura en tancar la finestra** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **valorar els àlbums amb estrelles** (30 de desembre de 2026). El comportament és a «Com funciona».

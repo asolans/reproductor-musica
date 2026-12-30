@@ -119,6 +119,11 @@ class PaginaDisc(Adw.NavigationPage):
         llista.add_css_class("flat")
         llista.connect("clicked", lambda *_: self.afegeix_llista(self.pistes))
         fitxa.append(llista)
+        esborra = Gtk.Button(child=Adw.ButtonContent(icon_name="user-trash-symbolic", label="Esborra l'àlbum…"),
+                             halign=Gtk.Align.START)
+        esborra.add_css_class("flat")
+        esborra.connect("clicked", lambda *_: self.finestra.esborra_albums([album]))
+        fitxa.append(esborra)
         if album.nota:
             fitxa.append(etiqueta(album.nota, "nota", linies=0, selectable=True, focusable=False,
                                   margin_top=4))

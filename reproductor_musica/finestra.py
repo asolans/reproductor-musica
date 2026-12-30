@@ -12,7 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from . import ajuda, escaner, rutes  # noqa: E402
+from . import ajuda, esborra, escaner, rutes  # noqa: E402
 from .biblioteca import Biblioteca  # noqa: E402
 from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
@@ -482,6 +482,68 @@ class Finestra(Adw.ApplicationWindow):
             self._avis.dismiss()
         self._avis = avis
         self.avisos.add_toast(avis)
+
+    # --- Esborrar àlbums ---
+    def esborra_albums(self, albums):
+        """Demana confirmació amb el detall del que anirà a la paperera."""
+        pistes = self.pistes_de(albums)
+        try:
+            pla = esborra.prepara(self.carpeta, albums)
+        except OSError as e:
+            self.avisa(f"No es pot llegir la carpeta: {e.strerror}")
+            return
+        if not pla.camins:
+            self.avisa("No es troben els fitxers. Actualitza la biblioteca (F5)")
+            return
+        un = len(albums) == 1
+        quins = "de l'àlbum" if un else "d'aquests àlbums"
+        cos = [f"{plural(pla.fitxers, 'fitxer anirà', 'fitxers aniran')} a la paperera "
+               f"({GLib.format_size(pla.mida)})."]
+        if pla.compartida:
+            cos.append("A la mateixa carpeta hi ha altra música, que no es tocarà.")
+        cos.append("Les notes, les estrelles, les etiquetes i les correccions "
+                   f"{quins} s'esborraran del tot: això no es pot desfer.")
+        noms = etiqueta("\n".join(os.path.relpath(c, self.carpeta) for c in pla.camins), "caption", linies=0,
+                        margin_top=8, margin_bottom=8, margin_start=10, margin_end=10)
+        d = Adw.AlertDialog(
+            heading=f"Vols esborrar «{albums[0].titol}»?" if un else
+            f"Vols esborrar {plural(len(albums), 'àlbum', 'àlbums')}?",
+            body="\n\n".join(cos), default_response="cancela", close_response="cancela",
+            prefer_wide_layout=True,
+            extra_child=Gtk.ScrolledWindow(child=noms, css_classes=["card"], propagate_natural_height=True,
+                                           max_content_height=180, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        d.add_response("cancela", "Cancel·la")
+        d.add_response("esborra", "Mou a la paperera")
+        d.set_response_appearance("esborra", Adw.ResponseAppearance.DESTRUCTIVE)
+        d.connect("response", lambda _d, r: self._esborra(albums, pistes, pla) if r == "esborra" else None)
+        d.present(self)
+
+    def _esborra(self, albums, pistes, pla):
+        self.motor.treu({p.fitxer for p in pistes})
+        if not self.motor.pista:
+            self.exterior.set_reveal_bottom_bars(False)
+        error = esborra.a_la_paperera(pla)
+        # Si alguna cosa ha fallat, els àlbums que encara tenen àudio conserven totes les dades.
+        fora = [a for a in albums if esborra.falten(a)]
+        self.biblioteca.oblida(fora)
+        treure = {id(a) for a in fora}
+        self.colleccio.albums = [a for a in self.colleccio.albums if id(a) not in treure]
+        self._triats -= {a.clau for a in fora}
+        self._compta()
+        self._desa_sessio()
+        self.filtra()
+        self._refresca_oberts()
+        self.mpris.refresca()
+        self.llistes.refresca()
+        if self._avis:  # un «Desfés» anterior podria tornar a escriure dades del que s'ha esborrat
+            self._avis.dismiss()
+            self._avis = None
+        if error:
+            self.avisa(f"No s'ha pogut moure tot a la paperera: {error}")
+        else:
+            self.avisa(f"{plural(len(fora), 'àlbum mogut', 'àlbums moguts')} a la paperera")
+        self.carrega()  # una càrrega en curs podria portar encara els àlbums esborrats
+        self.actualitza()
 
     # --- Llistes d'escolta ---
     def llistes_canviades(self, missatge, desfes=None, refresca_pagina=True):

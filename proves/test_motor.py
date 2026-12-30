@@ -57,6 +57,14 @@ class ProvaMotor(unittest.TestCase):
             GLib.source_remove(limit)
         self.assertTrue(ok, f"temps esgotat: índex {self.m.index}, estat {self.m.estat}")
 
+    def test_treu_de_la_cua(self):
+        a, b = self.f
+        self.m.cua, self.m.index = list(self.cua), 3
+        self.m.treu({a})
+        self.assertEqual((self.m.cua, self.m.pista), (self.cua[3:], self.cua[3]))
+        self.m.treu({b})
+        self.assertEqual((self.m.cua, self.m.pista, self.m.estat), ([], None, ATURAT))
+
     def test_sense_talls_ni_mostres_perdudes(self):
         self.m.reprodueix(self.cua)
         self.espera(lambda: self.m.estat == ATURAT, 12)

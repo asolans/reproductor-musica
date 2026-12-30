@@ -103,6 +103,7 @@ def opcions_albums(finestra, albums):
     opcions.append(("Afegeix a una llista…", lambda: finestra.tria_llista(finestra.pistes_de(albums))))
     if un:
         opcions.append(("Obre la carpeta", lambda: finestra.obre_fitxer(un.carpeta)))
+    opcions.append((f"Esborra {quins}…", lambda: finestra.esborra_albums(albums)))
     return opcions
 
 

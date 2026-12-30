@@ -35,4 +35,4 @@ def quant_a():
         application_name="Reproductor de música", application_icon="cat.reproductor.Musica",
         version=__version__,
         comments="Escolta, classifica i documenta la teva música. Llegeix els discos amb .cue "
-                 "i no modifica mai els fitxers de música.")
+                 "i no modifica mai el contingut dels fitxers de música.")

@@ -243,6 +243,32 @@ class Biblioteca:
                               (ambit, clau, camp, valor))
         return desfer[::-1]
 
+    def oblida(self, albums):
+        """Treu els àlbums i tot el que l'usuari n'havia escrit. No es pot desfer.
+
+        Si hi ha una altra còpia del mateix àudio, les dades es queden perquè també són seves.
+        A les llistes d'escolta, les posicions es conserven com a pistes que no es troben.
+        """
+        with self.con as c:
+            for a in albums:
+                c.execute("DELETE FROM album WHERE clau=? AND carpeta=?", (a.clau, self.relatiu(a.carpeta)))
+            caratules = set()
+            for ambit, claus in (("album", {a.clau for a in albums}),
+                                 ("pista", {p.clau for a in albums for p in a.pistes})):
+                for clau in claus:
+                    if c.execute(f"SELECT 1 FROM {ambit} WHERE clau=?", (clau,)).fetchone():
+                        continue
+                    caratules |= {f[0] for f in c.execute(
+                        "SELECT valor FROM correccio WHERE ambit=? AND clau=? AND camp='caratula'", (ambit, clau))}
+                    c.execute("DELETE FROM correccio WHERE ambit=? AND clau=?", (ambit, clau))
+                    if ambit == "album":
+                        c.execute("DELETE FROM incorporacio WHERE clau=?", (clau,))
+            caratules -= {f[0] for f in c.execute("SELECT valor FROM correccio WHERE camp='caratula'")}
+        for valor in caratules:  # còpies de les imatges triades a mà
+            cami = self.absolut(valor)
+            if os.path.dirname(cami) == str(rutes.caratules(self.arrel)) and os.path.isfile(cami):
+                os.remove(cami)
+
     def _desa_caratula(self, cami):
         """Copia la imatge triada amb les dades: l'original es pot moure o ser fora de la música."""
         if not os.path.isabs(cami):

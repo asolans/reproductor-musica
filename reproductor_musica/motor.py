@@ -66,6 +66,21 @@ class Motor(GObject.Object):
             return n if (n.fitxer, n.inici_ns, n.final_ns) == (p.fitxer, p.inici_ns, p.final_ns) else p
         self.cua = [nova(p) for p in self.cua]
 
+    def treu(self, fitxers):
+        """Treu de la cua les pistes d'aquests fitxers. Si en sona una, s'atura i la cua es buida."""
+        if self.pista and self.pista.fitxer in fitxers:
+            self.atura()
+            self.cua, self.index = [], -1
+            return
+        if not any(p.fitxer in fitxers for p in self.cua):
+            return
+        dins, estat, encadenat = self.posicio(), self.estat, bool(self._encadenats)
+        abans = sum(p.fitxer in fitxers for p in self.cua[:self.index])
+        self.cua = [p for p in self.cua if p.fitxer not in fitxers]
+        self.index -= abans
+        if encadenat and estat != ATURAT:
+            self._ves(self.index, dins, estat)  # el fitxer següent ja estava preparat: es refà
+
     def commuta(self):
         if self.estat == SONANT:
             self._posa_estat(PAUSA)

@@ -113,6 +113,7 @@ class Finestra(Adw.ApplicationWindow):
         self._en_espera = []     # funcions que han d'esperar que s'aturi l'escaneig
         self._pendents = {}      # vista -> (dades, objectes tocats) encara per mostrar
         self._triats = set()     # claus dels àlbums seleccionats a la graella
+        self._amb_tecles = False  # la selecció ha començat amb el teclat, i no amb el botó
         self._ancora = None      # clau de l'àlbum on comença l'interval de Maj+clic
         self._cel_les = {}       # caixa visible -> àlbum
         self._carrega_num = 0    # descarta les càrregues que ja són velles
@@ -124,7 +125,8 @@ class Finestra(Adw.ApplicationWindow):
         self.graella.add_css_class("albums")
         self.graella.connect("activate", lambda _g, i: self._activa_album(self.model_albums.dades[i]))
         menu_contextual(self.graella, self._cel_les.get, self._opcions_album)
-        clic_amb_tecles(self.graella, self._cel_les.get, self._clic_seleccio)
+        clic_amb_tecles(self.graella, self._cel_les.get, self._clic_seleccio,
+                        lambda: self.seleccio.set_active(False))
         # A la finestra i abans que ningú: la graella es queda Ctrl+A encara que no en faci res.
         tecles = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         tecles.connect("key-pressed", self._tecla_seleccio)
@@ -617,6 +619,7 @@ class Finestra(Adw.ApplicationWindow):
             self.motor.fitxers_moguts()
             self._triats.clear()
             self._compta()
+            self.seleccio.set_active(False)
             self._desa_sessio()
             self.filtra()
             self._refresca_oberts()
@@ -703,12 +706,14 @@ class Finestra(Adw.ApplicationWindow):
                             margin_top=8, margin_bottom=8, margin_start=10, margin_end=10)
             d.set_extra_child(Gtk.ScrolledWindow(child=noms, css_classes=["card"], propagate_natural_height=True,
                                                  max_content_height=180, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        d.connect("response", lambda _d, r: self._comenca_copia(desti, pla, afegint) if r == "copia" else None)
+        d.connect("response", lambda _d, r: self._comenca_copia(desti, pla, afegint, albums) if r == "copia" else None)
         d.present(self)
 
-    def _comenca_copia(self, desti, pla, afegint):
+    def _comenca_copia(self, desti, pla, afegint, albums):
         if self._copia:
             return
+        if self._triats == {a.clau for a in albums}:  # si no, la selecció era per a una altra cosa
+            self.seleccio.set_active(False)
         atura = threading.Event()
         fil = threading.Thread(target=self._fes_copia, args=(desti, pla, atura, afegint), daemon=True)
         self._copia = fil, atura
@@ -848,6 +853,8 @@ class Finestra(Adw.ApplicationWindow):
         self.colleccio.albums = [a for a in self.colleccio.albums if id(a) not in treure]
         self._triats -= {a.clau for a in fora}
         self._compta()
+        if not self._triats:
+            self.seleccio.set_active(False)
         self._desa_sessio()
         self.filtra()
         self._refresca_oberts()
@@ -1028,13 +1035,21 @@ class Finestra(Adw.ApplicationWindow):
         if not self.seleccio.get_active():
             self._triats.clear()
             self._ancora = None
+            self._amb_tecles = False
         self._compta()
 
     def _activa_album(self, album):
         if not self.seleccio.get_active():
             self.obre_album(album)
-            return
-        self._commuta_album(album)
+        elif self._amb_tecles and album.clau not in self._triats:
+            self.seleccio.set_active(False)  # un clic fora de la selecció la treu
+        else:
+            self._commuta_album(album)
+
+    def _selecciona_amb_tecles(self):
+        if not self.seleccio.get_active():
+            self._amb_tecles = True
+            self.seleccio.set_active(True)
 
     def _commuta_album(self, album):
         self._triats ^= {album.clau}
@@ -1043,7 +1058,7 @@ class Finestra(Adw.ApplicationWindow):
 
     def _clic_seleccio(self, album, ctrl, maj):
         """Ctrl+clic: marca o desmarca. Maj+clic: tria l'interval; amb Ctrl, l'afegeix al que hi ha."""
-        self.seleccio.set_active(True)
+        self._selecciona_amb_tecles()
         # El focus surt de la cerca: si no, Ctrl+A i Esc hi anirien a parar.
         for caixa, a in self._cel_les.items():
             if a is album:
@@ -1072,7 +1087,7 @@ class Finestra(Adw.ApplicationWindow):
             return True
         if Gdk.keyval_to_lower(tecla) == Gdk.KEY_a and mods == Gdk.ModifierType.CONTROL_MASK \
                 and self.model_albums.dades:
-            self.seleccio.set_active(True)
+            self._selecciona_amb_tecles()
             self._triats |= {a.clau for a in self.model_albums.dades}
             self._compta()
             return True

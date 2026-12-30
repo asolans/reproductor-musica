@@ -118,6 +118,7 @@ fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
 - «Obre la carpeta» obre el gestor de fitxers a la carpeta del disc.
 
 **Corregit de passada**
+- Després de copiar, moure o esborrar els àlbums seleccionats, el mode de selecció quedava activat i un clic no obria el CD.
 - Cada disc, llista o diàleg de llistes obert quedava en memòria per sempre. Ara s'allibera en tancar-lo.
 - Amb filtres llargs, la finestra no es podia estrènyer: ara els botons passen a una altra línia.
 - Els avisos amb «Desfés» feien cua; ara només es veu l'últim.
@@ -164,6 +165,10 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   clic i no poden canviar de mida un cop oberts, o GNOME els tanca; per això no tenen separadors.
 - **Selecció a la graella:** Ctrl+clic, Maj+clic (interval des de l'últim marcat), Ctrl+Maj+clic, Ctrl+A i Esc.
   La graella no fa servir la selecció de GTK, sinó `Finestra._triats`. Dins de la cerca, Ctrl+A i Esc són del text.
+  En començar a copiar els àlbums seleccionats, i després de moure'ls o esborrar-los, se surt del mode de selecció: si no,
+  un clic marcaria el CD en lloc d'obrir-lo.
+  Un clic en un lloc buit de la graella també en surt. Si la selecció ha començat amb el teclat, també un clic en un CD no
+  marcat, i el clic següent ja l'obre; si ha començat amb el botó, aquest clic el marca (`_amb_tecles`).
 - **Reprendre on eres:** `config` desa `cua` (claus) i `sona` (posició a la cua i punt) en canviar de
   pista, en pausar i en tancar. En obrir, queda en pausa. Si estava aturat, no es recupera res.
 - **Reproducció:** sempre seguida i en ordre; repetir i aleatori, descartats (29 de desembre de 2026).

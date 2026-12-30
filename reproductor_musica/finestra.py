@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sqlite3
 import threading
 
@@ -12,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from . import ajuda, esborra, escaner, rutes, trasllat  # noqa: E402
+from . import ajuda, copia, esborra, escaner, rutes, trasllat  # noqa: E402
 from .biblioteca import Biblioteca  # noqa: E402
 from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
@@ -108,6 +109,7 @@ class Finestra(Adw.ApplicationWindow):
         self._sortint = False    # tancar de debò, i no passar a miniatura
         self._posa_mida()
         self._escanejant = self._tancant = self._torna_a_escanejar = False
+        self._copia = None       # (fil, senyal per aturar-lo) mentre es crea una biblioteca nova
         self._en_espera = []     # funcions que han d'esperar que s'aturi l'escaneig
         self._pendents = {}      # vista -> (dades, objectes tocats) encara per mostrar
         self._triats = set()     # claus dels àlbums seleccionats a la graella
@@ -214,7 +216,9 @@ class Finestra(Adw.ApplicationWindow):
         self.progres = Gtk.ProgressBar(visible=False)
         self.progres.add_css_class("osd")
         vista = Adw.ToolbarView(content=self.pila)
-        for w in (capcalera, self.cerca, self.filtres, self.progres):
+        self.avis_copia = Adw.Banner(button_label="Cancel·la")
+        self.avis_copia.connect("button-clicked", lambda *_: self._cancela_copia())
+        for w in (capcalera, self.cerca, self.filtres, self.progres, self.avis_copia):
             vista.add_top_bar(w)
         self.recompte = etiqueta("", hexpand=True)
         peu = Gtk.Box(spacing=10, margin_top=8, margin_bottom=8, margin_start=16, margin_end=16)
@@ -584,6 +588,145 @@ class Finestra(Adw.ApplicationWindow):
 
     def _estat_trasllat(self):
         self.lookup_action("desfes-trasllat").set_enabled(bool(trasllat.ultim(self.biblioteca)))
+
+    # --- Biblioteca nova amb una còpia d'uns àlbums ---
+    def copia_albums(self, albums):
+        if self._copia:
+            self.avisa("Ja s'està creant una biblioteca. Espera que acabi o cancel·la-la")
+            return
+        dialeg = Gtk.FileDialog(title="Tria o crea una carpeta buida per a la biblioteca nova",
+                                accept_label="Tria", modal=True,
+                                initial_folder=Gio.File.new_for_path(os.path.dirname(self.carpeta)))
+
+        def triada(d, resultat):
+            try:
+                desti = d.select_folder_finish(resultat).get_path()
+            except GLib.Error:
+                return  # cancel·lat
+            if desti:
+                self.proposa_copia(albums, desti)
+        dialeg.select_folder(self, None, triada)
+
+    def proposa_copia(self, albums, desti):
+        """Demana confirmació amb el que ocuparà la còpia."""
+        try:
+            desti = copia.carpeta_valida(self.carpeta, desti)
+            pla = copia.prepara(self.carpeta, self.colleccio.albums, albums, self.pistes_de)
+            lliure = shutil.disk_usage(desti).free
+        except ValueError as e:
+            self.avisa(str(e))
+            return
+        except OSError as e:
+            self.avisa(f"No es pot llegir la carpeta: {e.strerror}")
+            return
+        if not pla.albums:
+            self.avisa("No es troben els fitxers. Actualitza la biblioteca (F5)")
+            return
+        mida, lliure_text = GLib.format_size(pla.mida), GLib.format_size(lliure)
+        if pla.mida >= lliure:
+            self.avisa(f"No hi cap: calen {mida} i només n'hi ha {lliure_text} de lliures")
+            return
+        cos = [f"{plural(len(pla.fitxers), 'fitxer es copiarà', 'fitxers es copiaran')} a «{desti}» "
+               f"({mida}; n'hi ha {lliure_text} de lliures). Els originals no es toquen.",
+               "També s'hi copiaran les correccions, les notes, les etiquetes, les estrelles i les llistes. "
+               "Després, les dues biblioteques seran independents."]
+        if pla.falten:
+            cos.append("No es copiaran, perquè hi falten fitxers: "
+                       + ", ".join(f"«{a.titol}»" for a in pla.falten[:5])
+                       + (f" i {len(pla.falten) - 5} més" if pla.falten[5:] else "") + ".")
+        d = Adw.AlertDialog(
+            heading=f"Vols crear una biblioteca nova amb {plural(len(pla.albums), 'àlbum', 'àlbums')}?",
+            body="\n\n".join(cos), default_response="crea", close_response="cancela", prefer_wide_layout=True)
+        d.add_response("cancela", "Cancel·la")
+        d.add_response("crea", "Crea-la")
+        d.set_response_appearance("crea", Adw.ResponseAppearance.SUGGESTED)
+        d.connect("response", lambda _d, r: self._comenca_copia(desti, pla) if r == "crea" else None)
+        d.present(self)
+
+    def _comenca_copia(self, desti, pla):
+        if self._copia:
+            return
+        atura = threading.Event()
+        fil = threading.Thread(target=self._crea_copia, args=(desti, pla, atura), daemon=True)
+        self._copia = fil, atura
+        self._progres_copia(atura, 0)
+        self.avis_copia.set_revealed(True)
+        fil.start()
+
+    def _crea_copia(self, desti, pla, atura):
+        total, ultim, quants, error = max(1, pla.mida), 0, 0, None
+
+        def progres(fet):
+            nonlocal ultim
+            if (ara := min(100, fet * 100 // total)) != ultim:
+                ultim = ara
+                GLib.idle_add(self._progres_copia, atura, ara)
+        try:
+            quants = copia.crea(self.carpeta, desti, pla, progres, atura.is_set)
+        except copia.Cancellada:
+            pass
+        except Exception as e:
+            log.exception("No s'ha pogut crear la biblioteca")
+            error = getattr(e, "strerror", None) or str(e)
+        GLib.idle_add(self._fi_copia, desti, len(pla.albums), quants, error)
+
+    def _progres_copia(self, atura, percentatge):
+        if not atura.is_set():
+            self.avis_copia.set_title("S'estan llegint els àlbums de la biblioteca nova…" if percentatge == 100
+                                      else f"S'està creant la biblioteca nova: {percentatge} %")
+        return False
+
+    def _cancela_copia(self):
+        if self._copia:
+            self._copia[1].set()
+            self.avis_copia.set_title("S'està cancel·lant…")
+
+    def _fi_copia(self, desti, previstos, quants, error):
+        if self._tancant:
+            return False
+        self._copia = None
+        self.avis_copia.set_revealed(False)
+        if error:
+            self.avisa(f"No s'ha pogut crear la biblioteca, i s'ha tret el que s'havia copiat. {error}")
+        elif not quants:
+            self.avisa("S'ha cancel·lat i s'ha tret el que s'havia copiat")
+        elif not self.get_visible():  # en miniatura no hi ha lloc per preguntar res
+            self.avisa(f"La biblioteca nova ja és a «{desti}»")
+        else:
+            hi_ha = plural(quants, "àlbum", "àlbums") + (f" dels {previstos} previstos" if quants < previstos else "")
+            d = Adw.AlertDialog(
+                heading="La biblioteca nova està a punt",
+                body=f"Hi ha {hi_ha}, a «{desti}».\n\nPer canviar de biblioteca quan vulguis, fes servir «Canvia la "
+                     "carpeta de música…», al menú principal.",
+                default_response="queda", close_response="queda")
+            d.add_response("queda", "Continua aquí")
+            d.add_response("obre", "Obre la nova")
+
+            def resposta(_d, r):
+                if r == "obre" and (text := self.get_application().obre(desti)):
+                    self.avisa(text)
+            d.connect("response", resposta)
+            d.present(self)
+        return False
+
+    def creant_copia(self):
+        return bool(self._copia) and not self._copia[1].is_set()
+
+    def _pregunta_sortir(self):
+        self.amplia()
+        d = Adw.AlertDialog(heading="Encara s'està creant la biblioteca nova",
+                            body="Si surts ara, es cancel·larà i es traurà el que s'havia copiat.",
+                            default_response="espera", close_response="espera")
+        d.add_response("espera", "Continua copiant")
+        d.add_response("surt", "Cancel·la i surt")
+        d.set_response_appearance("surt", Adw.ResponseAppearance.DESTRUCTIVE)
+
+        def resposta(_d, r):
+            if r == "surt":
+                self._cancela_copia()
+                self.surt()
+        d.connect("response", resposta)
+        d.present(self)
 
     # --- Esborrar àlbums ---
     def esborra_albums(self, albums):
@@ -1024,12 +1167,17 @@ class Finestra(Adw.ApplicationWindow):
         if self.motor.pista and not self._sortint:
             self.miniaturitza()
             return True
+        if self.creant_copia():
+            self._pregunta_sortir()
+            return True
         self._tanca()
         return False
 
     def _tanca(self):
         self._desa_sessio()  # abans d'aturar, que és quan encara se sap el punt
         self._tancant = True
+        if self._copia:  # cancel·lada: s'espera que acabi de treure el que havia copiat
+            self._copia[0].join(20)
         self.motor.atura()
         self.mpris.tanca()
         self.caratules.tanca()
@@ -1074,6 +1222,8 @@ class Aplicacio(Adw.Application):
 
         Retorna el text de l'error, si n'hi ha; aleshores no canvia res.
         """
+        if any(isinstance(f, Finestra) and f.creant_copia() for f in self.get_windows()):
+            return "S'està creant una biblioteca. Espera que acabi o cancel·la-la abans de canviar"
         try:
             rutes.prepara(carpeta)
             biblioteca = Biblioteca(carpeta)

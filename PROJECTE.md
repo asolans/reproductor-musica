@@ -108,7 +108,7 @@ la reproducció contínua entre pistes d'un `.cue` i la fluïdesa amb col·lecci
 
 ## On som (30 de desembre de 2026)
 Fases 1, 2 i 3 acabades, incloses les **llistes automàtiques**. La fase 4 també:
-llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors**, la **valoració amb estrelles**, i es poden **esborrar àlbums** i **canviar-los de carpeta**. El pas següent és
+llançador, menús amb el botó dret, reprendre on eres, mida de la finestra i ajuda. També hi ha el **mode miniatura**, el **filtre per compositors**, la **valoració amb estrelles**, i es poden **esborrar àlbums**, **canviar-los de carpeta** i **copiar-ne uns quants a una biblioteca nova**. El pas següent és
 fer-lo servir amb música real i, després, la fase 5 (publicar-lo).
 
 **Últimes comprovacions**, amb una còpia de les dades i ratolí i teclat simulats:
@@ -186,7 +186,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
   (miniatures), `motor` (GStreamer), `mpris` (tecles multimèdia) i la interfície:
   `finestra`, `disc`, `llista` (vista de pistes), `llistes` (d'escolta), `filtres`, `editor`, `models`, `ginys`,
-  `esborra` (paperera), `trasllat` (canvis de carpeta), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
+  `esborra` (paperera), `trasllat` (canvis de carpeta), `copia` (biblioteca nova), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
 - Si es canvia la manera de llegir els discos, cal canviar `VERSIO` a `escaner.py`. Si es
   canvien les taules, `VERSIO_ESQUEMA` a `biblioteca.py`: només s'esborren les taules
   de `_DERIVADES`, mai les que contenen feina de l'usuari.
@@ -222,6 +222,18 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
     programa (`config`: `ultim_trasllat`). Només se'n recorda l'últim.
   - Abans de cada carpeta s'anota el pas a `config` (`trasllat`). Si s'interromp a mitges, `trasllat.recupera` ho acaba en obrir.
   - Si hi ha un escaneig en curs, s'atura abans de moure res (`_sense_escanejar`).
+- **Biblioteca nova amb una còpia** (`copia.py`, «Crea una biblioteca nova amb…» al menú del botó dret): un àlbum o uns quants.
+  - Copia les carpetes senceres dels àlbums a una carpeta buida, fora de la de música, amb confirmació i mirant si hi cap.
+    Els originals es queden on són (decidit el 30 de desembre de 2026). Els àlbums que no s'han triat no s'hi copien, encara que
+    comparteixin carpeta o siguin a dins. Si a un àlbum li falta algun àudio, no es copia i el diàleg ho diu.
+  - Els fitxers conserven el camí relatiu i la data: hi valen les mateixes claus, també les `cami:`, i en obrir-la no es rellegeix res.
+  - `Biblioteca.copia_dades` hi passa les correccions, les notes, les etiquetes, les estrelles, les caràtules triades i les dates
+    d'incorporació. De les llistes fetes a mà, només les pistes copiades, i cap de buida; les automàtiques, totes. Les
+    preferències (ordre, volum, mida) no hi van.
+  - Es fa en segon pla, amb el percentatge i «Cancel·la» a dalt de la biblioteca. Si es cancel·la o falla, només es treu el que
+    s'ha creat. Mentrestant no es pot canviar de carpeta, i en sortir es demana què fer.
+  - Les dades s'escriuen al final: si l'ordinador s'apaga a mitges, hi queden fitxers copiats però cap biblioteca.
+  - En provar diàlegs des d'un guió, cal prémer el botó (`clicked`): emetre `response` deixa el diàleg obert i `surt` només tanca el diàleg.
 - **Notes:** per àlbum i per pista, com un camp més de `correccio`. Es cerquen i es filtren;
   «Torna a les dades llegides» no les esborra, i tampoc les etiquetes.
 - **Llistes d'escolta:** `llista` i `llista_pista`. Cada posició desa la clau de l'àudio i un
@@ -276,6 +288,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **ordenar i filtrar els àlbums per la seva valoració** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **treure un filtre des del seu desplegable** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **botó «Treu tots els filtres» sempre a la barra** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **crear una biblioteca nova amb una còpia d'uns àlbums** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

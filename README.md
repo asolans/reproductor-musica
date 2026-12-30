@@ -15,6 +15,7 @@ sense haver de partir el disc. La interfície és en català.
 - Ordena els àlbums per compositor, títol, intèrprets, any, valoració o data d'incorporació.
 - Té llistes d'escolta fetes a mà i llistes automàtiques, que s'omplen soles segons uns filtres.
 - Mou àlbums de carpeta i n'envia a la paperera, sempre amb confirmació.
+- Crea una biblioteca nova i independent amb una còpia dels àlbums que triïs, per exemple en un disc extern.
 - Respon a les tecles multimèdia i té un mode miniatura.
 
 **No modifica mai el contingut dels fitxers de música.** Les correccions només es veuen en aquest programa.

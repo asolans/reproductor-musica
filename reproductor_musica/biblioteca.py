@@ -6,6 +6,7 @@ Cap a fora, els camins sempre són absoluts.
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import time
 from collections import Counter, defaultdict
@@ -378,6 +379,33 @@ class Biblioteca:
     def _omple_llista(self, id_llista, contingut):
         self.con.executemany("INSERT INTO llista_pista VALUES(?,?,?,?)",
                              [(id_llista, i, clau, text) for i, (clau, text) in enumerate(contingut)])
+
+    def copia_dades(self, nova, albums, pistes):
+        """Copia a una altra biblioteca el que l'usuari ha escrit d'aquests àudios.
+
+        albums i pistes: conjunts de claus. De les llistes fetes a mà només hi van aquestes pistes, i
+        les que quedarien buides no es creen; les automàtiques hi van totes, perquè són regles.
+        """
+        with nova.con as c:
+            for ambit, claus in (("album", albums), ("pista", pistes)):
+                for clau, camp, valor in self.con.execute(
+                        "SELECT clau,camp,valor FROM correccio WHERE ambit=?", (ambit,)):
+                    if clau not in claus:
+                        continue
+                    if camp == "caratula" and valor:
+                        origen, desti = self.absolut(valor), nova.absolut(valor)
+                        if not os.path.isfile(origen):
+                            continue
+                        if not os.path.exists(desti):
+                            os.makedirs(os.path.dirname(desti), exist_ok=True)
+                            shutil.copyfile(origen, desti)
+                    c.execute("INSERT OR REPLACE INTO correccio VALUES(?,?,?,?)", (ambit, clau, camp, valor))
+            c.executemany("INSERT OR REPLACE INTO incorporacio VALUES(?,?)",
+                          [f for f in self.con.execute("SELECT clau,data FROM incorporacio") if f[0] in albums])
+        for i, nom, _, regles in self.llistes():
+            contingut = [f for f in self.contingut_llista(i) if f[0] in pistes]
+            if regles or contingut:
+                nova.crea_llista(nom, contingut, regles=regles)
 
     # Lectura
     def albums(self, ids=None):

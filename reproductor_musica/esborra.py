@@ -35,7 +35,7 @@ def _falla(error):
     raise error  # sense saber què hi ha a dins, no es pot dir que la carpeta sigui només de l'àlbum
 
 
-def _cues(carpeta, noms, seus):
+def cues_de(carpeta, noms, seus):
     """Els .cue que només parlen d'àudios de l'àlbum."""
     audios = sorted(n for n in noms if _ext(n) in AUDIO)
     for nom in noms:
@@ -77,7 +77,7 @@ def prepara(arrel, albums):
                 return
             pla.compartida = True
             solts = [n for n in noms if os.path.join(carpeta, n) in seus]
-            solts = [os.path.join(carpeta, n) for n in solts + list(_cues(carpeta, noms, seus))]
+            solts = [os.path.join(carpeta, n) for n in solts + list(cues_de(carpeta, noms, seus))]
             pla.camins += solts
             compta(solts)
             for s in sorted(subs):

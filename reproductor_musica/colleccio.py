@@ -80,7 +80,7 @@ def carrega_pistes(biblioteca, albums):
 
 def ordre_cd(a):
     """L'ordre dins d'una col·lecció: el de les carpetes, amb els nombres en ordre numèric."""
-    return clau_ordre(a.carpeta), clau_ordre(a.titol), a.clau
+    return clau_ordre(a.carpeta), a.disc, clau_ordre(a.titol), a.clau
 
 
 class Grup:
@@ -104,6 +104,8 @@ class Grup:
         self.interpret = interprets.pop() if len(interprets) == 1 else (
             "Diversos intèrprets" if interprets else "")
         self.caratula, self.incrustada = portada.caratula, portada.incrustada
+        if tots[0].caratula_caixa and "caratula" not in tots[0].corregits:
+            self.caratula, self.incrustada = tots[0].caratula_caixa, False
         self.data = min(filter(None, map(any_de, tots)), default="")
         self.afegit = max(a.afegit for a in tots)
         self.vegades = sum(a.vegades for a in tots)
@@ -280,8 +282,33 @@ def canvis_estrelles(albums, quantes):
 
 
 def canvis_colleccio(albums, nom):
-    """Posa els àlbums a la col·lecció; sense nom, els en treu."""
-    return [("album", a.clau, "colleccio", nom or None) for a in albums if a.colleccio != nom]
+    """Posa els àlbums a la col·lecció; sense nom, els en treu, encara que surti de les carpetes."""
+    return [("album", a.clau, "colleccio", None if nom == a.caixa else nom) for a in albums if a.colleccio != nom]
+
+
+def es_caixa(albums):
+    """Els àlbums són els CD d'una sola carpeta, que també es poden llegir com un sol àlbum?"""
+    return bool(albums) and bool(albums[0].caixa) and len({(a.carpeta, a.caixa) for a in albums}) == 1
+
+
+def canvis_ajunta(albums):
+    """Perquè els CD d'una caixa, en ordre, siguin un sol àlbum. Si s'ha canviat el nom de la col·lecció, l'hereta."""
+    canvis, nom = [], albums[0].colleccio
+    for a in albums:
+        canvis.append(("album", a.clau, "separa", "0"))
+        if "colleccio" in a.corregits:
+            canvis.append(("album", a.clau, "colleccio", None))
+    if "titol" in albums[0].corregits or nom != albums[0].caixa:
+        canvis.append(("album", albums[0].clau, "titol", nom or albums[0].caixa))
+    return canvis
+
+
+def claus_cd(album):
+    """La clau de la primera pista de cada CD: la que tindria si fos un àlbum."""
+    claus = {}
+    for p in album.pistes:
+        claus.setdefault(p.disc, p.clau)
+    return list(claus.values())
 
 
 def canvi_nota(ambit, element, text):

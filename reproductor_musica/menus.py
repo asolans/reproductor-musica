@@ -3,6 +3,7 @@ import os
 
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
+from .colleccio import es_caixa
 from .editor import EditorAlbums, EditorNota, EditorPistes
 from .ginys import Estrelles, plural
 
@@ -132,10 +133,14 @@ def opcions_albums(finestra, albums, colleccio=""):
     if colleccio:
         opcions.append(("Reanomena la col·lecció…", lambda: finestra.demana_nom(colleccio)))
         opcions.append(("Desfés la col·lecció", lambda: finestra.desfes_colleccio(colleccio)))
+        if es_caixa(finestra.colleccio.de_colleccio(colleccio)):
+            opcions.append(("Converteix en un sol àlbum", lambda: finestra.ajunta_cd(colleccio)))
     else:
         opcions.append(("Agrupa com a col·lecció…", lambda: finestra.demana_agrupar(albums)))
         if any(a.colleccio for a in albums):
             opcions.append(("Treu de la col·lecció", lambda: finestra.agrupa(albums, "")))
+        if un and un.cd > 1 and not un.caixa and un.carpeta != finestra.carpeta:
+            opcions.append((f"Converteix els {un.cd} CD en una col·lecció", lambda: finestra.separa_cd(un)))
     if un:
         opcions.append(("Obre la carpeta", lambda: finestra.obre_fitxer(un.carpeta)))
     opcions.append(("Mou a una altra carpeta…", lambda: finestra.mou_albums(albums)))

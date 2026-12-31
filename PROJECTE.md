@@ -213,7 +213,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
 - **Col·leccions de CD** (`colleccions.py`): els àlbums d'una caixa o edició gran ocupen una sola caràtula a la graella.
   - Es fan a mà, amb «Agrupa com a col·lecció…» al menú del botó dret: els àlbums seleccionats o, des d'un de sol, tots els de la
     seva carpeta. Amb el nom d'una que ja existeix, s'hi afegeixen. «Treu de la col·lecció» i «Desfés la col·lecció» no toquen cap
-    fitxer. No es dedueix de les carpetes: `clàssica/Itàlia` té desenes d'àlbums i no és cap col·lecció.
+    fitxer. Les carpetes amb nom propi no s'agrupen soles: `clàssica/Itàlia` té desenes d'àlbums i no és cap col·lecció.
   - Es desa el nom a cada àlbum, com les estrelles (`correccio`, camp `colleccio`): es conserva en moure, i va a les còpies.
   - A la graella hi ha un `Grup` (`colleccio.py`), amb els mateixos camps que un `Album`. `membres` són els àlbums que representa
     qualsevol dels dos: per a la selecció i els menús s'ha de fer servir sempre això.
@@ -222,6 +222,17 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   - La caràtula és la del primer CD que en té; dins, van per l'ordre de les carpetes. Les reproduccions se sumen, la data
     d'incorporació és la de l'última, l'any és el primer, i no té estrelles pròpies (en ordenar per estrelles va al final).
   - «Pistes» i les llistes automàtiques no agrupen res.
+- **Caixes de CD** (`CD01`, `CD02`…, o molts discos en una sola carpeta): a partir de 10 CD (`escaner.MOLTS_CD`), cada CD és un àlbum i la
+  caixa, una col·lecció amb el nom de la carpeta (`Album.caixa`). Amb menys, són discos d'un sol àlbum.
+  - Es pot canviar en cada cas al menú del botó dret: «Converteix en un sol àlbum» (per a una òpera llarga) i «Converteix els N CD
+    en una col·lecció». Es desa a `correccio` (camp `separa`), a la clau de cada CD, i es torna a llegir només aquella carpeta.
+    En separar, la classificació corregida passa a tots els CD i el títol, a la col·lecció; les notes i les estrelles es queden al primer.
+  - En separar-los sols també s'hi anota: si se n'esborren o se'n copien uns quants, encara que en quedin menys de 10, continuen separats.
+  - Títol: «CD 3 · …» i el nom propi del CD, si en té. Els noms que es repeteixen són de la caixa: llavors hi van les obres.
+  - Les imatges i els PDF d'una carpeta `CD01`, encara que sigui dins de `Scans`, són d'aquell CD. La resta són de la caixa, i
+    d'allà surt la caràtula de la col·lecció (`caratula_caixa`) i la dels CD que no en tenen.
+  - Tots comparteixen `carpeta`, la de la caixa: es mou sencera, i un CD de sol no se'n pot treure. Esborrar i copiar sí que van CD per CD.
+  - Provat amb els 60 CD de Beethoven: es llegeixen en 1 s, i es converteixen en un sol àlbum i a l'inrevés en menys d'1 s.
 - **Clàssica i popular:** el commutador «Tot / Clàssica / Popular», a l'esquerra dels filtres, i Ctrl+1, Ctrl+2 i Ctrl+3.
   - És popular l'àlbum amb l'època «Popular» (`categories.POPULAR`, sense mirar majúscules); la resta és clàssica, també la que no té època.
   - Es combina amb la cerca i els altres filtres, i els recomptes en depenen. «Treu tots els filtres» no el toca. Es recorda en tancar (`config`: `ambit`).
@@ -350,8 +361,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **commutador entre clàssica i popular** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **recompte de reproduccions de cada disc, i ordenar-los per aquest número** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **col·leccions de CD, agrupades a mà** (31 de desembre de 2026). El comportament és a «Com funciona».
-- [ ] Col·leccions, segon pas: detectar soles les carpetes `CD01`, `CD02`… a partir de 10 CD, i que cada CD sigui un àlbum amb
-  el seu títol i intèrpret (ara són un sol àlbum). S'ha de poder canviar en cada cas, per les òperes llargues. Cal una col·lecció real per provar-ho.
+- [x] Prestació: **col·leccions detectades soles a partir de les carpetes `CD01`, `CD02`…** (31 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

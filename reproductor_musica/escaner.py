@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import mutagen
 from gi.repository import Gio, GLib
@@ -15,7 +15,7 @@ from .biblioteca import Album, Pista, resum_compositors
 from .categories import de_carpetes
 from .obres import agrupa
 
-VERSIO = "6"  # Cal canviar-la quan canviï la manera de llegir: força un escaneig complet.
+VERSIO = "7"  # Cal canviar-la quan canviï la manera de llegir: força un escaneig complet.
 AUDIO = {".flac", ".mp3", ".m4a", ".ogg", ".oga", ".opus", ".wav", ".aiff", ".aif",
          ".wv", ".ape", ".mpc", ".wma", ".aac"}
 IMATGE = {".jpg", ".jpeg", ".png", ".webp", ".jfif"}
@@ -23,6 +23,8 @@ NS = lector_cue.NS
 
 _CARPETA_CD = re.compile(r"(?:cd|dis[ck]|disco)[\s._-]*(\d{1,3})\b", re.I)
 _SUFIX_DISC = re.compile(r"\s*[-,]?\s*[(\[]?\b(?:cd|dis[ck])\s*(\d{1,3})\b[)\]]?.*$", re.I)
+MOLTS_CD = 10  # a partir d'aquí, els CD d'una caixa són àlbums d'una col·lecció i no discos d'un sol àlbum
+_VORES = " \t-–—_:;.,()[]"
 _DIRECTOR = re.compile(
     r"([^,;:()]+?)\s*\([^()]*\b(?:dir\.|director|conductor)[^()]*\)", re.I)
 _BONA = {"front": 50, "cover": 40, "folder": 40, "portada": 40, "caratula": 40}
@@ -207,8 +209,48 @@ def _tria_caratula(imatges, base, arrels):
     return millor, punts(millor)
 
 
-def llegeix_carpeta(base, fitxers, arrel):
-    """base: carpeta de l'àlbum; fitxers: {carpeta: [noms]}, amb les subcarpetes."""
+def _cd_de(cami, base):
+    """El número de CD d'un fitxer, segons el nom de les carpetes que el contenen (Scans/CD01/front.jpg)."""
+    for part in reversed(os.path.relpath(os.path.dirname(cami), base).split(os.sep)):
+        if m := _CARPETA_CD.match(part):
+            return int(m[1])
+    return None
+
+
+def _cua_del_nom(text, patro):
+    """El que diu després del número de disc: «Integral - CD 3 - Trios» -> «Trios»."""
+    m = patro.search(text)
+    return text[m.end(1):].strip(_VORES) if m else ""
+
+
+def _titols_cd(cds):
+    """Un títol per a cada CD d'una col·lecció. cds: [(número, [noms possibles], àlbum)].
+
+    Els noms que es repeteixen en uns quants CD són els de la caixa: si no n'hi ha cap de propi, hi van les obres.
+    """
+    vegades = Counter(n for _, noms, _ in cds for n in {x.casefold() for x in noms})
+    for numero, noms, a in cds:
+        # D'un CD sol no se sap si el nom és seu o de la caixa.
+        nom = next((x for x in noms if len(cds) > 1 and x and vegades[x.casefold()] == 1 and not _CARPETA_CD.fullmatch(x)), "")
+        if not nom:
+            obres = list(dict.fromkeys(o for o in a.obres if o)) or [p.titol for ps in a.discos.values() for p in ps]
+            nom = " · ".join(obres[:2]) + (f" i {len(obres) - 2} més" if obres[2:] else "")
+        a.titol = f"CD {numero} · {nom}" if nom else f"CD {numero}"
+
+
+def _se_separa(unitats, triat):
+    """Si cada CD ha de ser un àlbum: el que s'hagi triat o, si no, segons quants n'hi ha."""
+    for numero, _, _, pistes, *_ in unitats:
+        if pistes and (valor := triat.get(pistes[0].clau)):
+            return valor == "1"
+    return len({u[0] for u in unitats}) >= MOLTS_CD
+
+
+def llegeix_carpeta(base, fitxers, arrel, triat={}):
+    """base: carpeta de l'àlbum; fitxers: {carpeta: [noms]}, amb les subcarpetes.
+
+    triat: {clau de la primera pista d'un CD: "1" si els CD van separats, "0" si són un sol àlbum}.
+    """
     contenidores = os.path.relpath(os.path.dirname(base), arrel).split(os.sep)
     classificacio = {} if base == arrel else de_carpetes(contenidores)
     grups, imatges, llibrets, arrels = {}, [], [], set()
@@ -225,15 +267,34 @@ def llegeix_carpeta(base, fitxers, arrel):
                       or _numero(e.get("discnumber")) or (int(s[1]) if s else 1)) or 1
             # Les carpetes CD1, CD2… són un sol àlbum encara que els títols difereixin.
             clau = "" if m else titol.casefold()
-            grups.setdefault(clau, []).append((numero, titol, camps, pistes, e))
+            noms_cd = (_cua_del_nom(complet, _SUFIX_DISC), titol,
+                       _cua_del_nom(os.path.basename(carpeta), _CARPETA_CD) if m else "")
+            grups.setdefault(clau, []).append((numero, titol, camps, pistes, e, noms_cd))
 
-    caratula, valor = _tria_caratula(imatges, base, arrels)
-    albums = []
-    for unitats in grups.values():
+    general = _tria_caratula(imatges, base, arrels)
+    albums, feina = [], []  # feina: [(unitats d'un àlbum, caràtula, llibrets, caixa, caràtula de la caixa)]
+    for clau, unitats in grups.items():
         unitats.sort(key=lambda u: (u[0], u[3][0].numero if u[3] else 0))
-        _, titol, camps, _, e = unitats[0]
-        a = Album(titol, base, llibrets=llibrets, **classificacio)
-        for numero, _, camps_u, pistes, _ in unitats:
+        if base == arrel or not _se_separa(unitats, triat):
+            feina.append((unitats, general, llibrets, "", ""))
+            continue
+        numeros = list(dict.fromkeys(u[0] for u in unitats))
+        de_cd = defaultdict(list)  # número de CD -> imatges i llibrets seus; None: els de la caixa
+        for cami in imatges + llibrets:
+            n = _cd_de(cami, base)
+            de_cd[n if n in numeros else None].append(cami)
+        caixa, valor = _tria_caratula([c for c in de_cd[None] if _ext(c) in IMATGE], base, arrels)
+        for n in numeros:
+            propies = [c for c in de_cd[n] if _ext(c) in IMATGE]
+            feina.append(([u for u in unitats if u[0] == n],
+                          _tria_caratula(propies, base, arrels) if propies else general,
+                          [c for c in de_cd[n] + de_cd[None] if _ext(c) == ".pdf"],
+                          unitats[0][1] if clau else os.path.basename(base), caixa if valor > 0 else ""))
+    caixes = defaultdict(list)
+    for unitats, (caratula, valor), seus, caixa, caratula_caixa in feina:
+        numero_cd, titol, camps, _, e, noms_cd = unitats[0]
+        a = Album(titol, base, llibrets=seus, caixa=caixa, caratula_caixa=caratula_caixa, **classificacio)
+        for numero, _, camps_u, pistes, *_ in unitats:
             # Dos .cue amb el mateix número de disc: el segon passa al número lliure següent.
             while camps_u and numero in a.discos:
                 numero += 1
@@ -265,6 +326,10 @@ def llegeix_carpeta(base, fitxers, arrel):
             a.clau = totes[0].clau
             a.afegit = _data_creacio(totes[0].fitxer)
             albums.append(a)
+            if caixa:
+                caixes[caixa].append((numero_cd, noms_cd, a))
+    for cds in caixes.values():
+        _titols_cd(cds)
     return albums
 
 
@@ -330,12 +395,12 @@ def escaneja(biblioteca, progres=lambda fet, total: None, atura=lambda: False):
     if sobrants:
         biblioteca.esborra_carpetes(sobrants)
     pendents = [b for b in grups if antigues.get(b) != signatures[b]]
-    entrada = biblioteca.data_entrada()
+    entrada, triat = biblioteca.data_entrada(), biblioteca.separats()
     for i, base in enumerate(pendents):
         if atura():
             break
         try:
-            albums = llegeix_carpeta(base, grups[base], arrel)
+            albums = llegeix_carpeta(base, grups[base], arrel, triat)
             if entrada:
                 for a in albums:
                     a.afegit = entrada

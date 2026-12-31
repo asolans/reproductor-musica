@@ -161,7 +161,7 @@ def reubica(arrel, albums, pistes, moviments):
         for a in albums:
             if _dins(a.carpeta, vell):
                 a.carpeta, a.clau, a.caratula = cami(a.carpeta), clau(a.clau), cami(a.caratula)
-                a.llibrets = [cami(x) for x in a.llibrets]
+                a.llibrets, a.caratula_caixa = [cami(x) for x in a.llibrets], cami(a.caratula_caixa)
         for p in totes:
             if _dins(p.fitxer, vell):
                 p.fitxer, p.clau = cami(p.fitxer), clau(p.clau)

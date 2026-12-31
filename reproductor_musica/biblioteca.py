@@ -14,13 +14,14 @@ from dataclasses import dataclass, field
 
 from . import rutes
 
-VERSIO_ESQUEMA = 5
+VERSIO_ESQUEMA = 6
 # Taules que es poden refer llegint la música. La resta, mai: és feina de l'usuari.
 _DERIVADES = ("pista", "obra", "disc", "album", "carpeta")
 CAMPS_ALBUM = ("titol", "compositor", "interpret", "director", "data", "genere", "caratula",
-               "epoca", "pais", "etiquetes", "nota", "estrelles", "colleccio")
+               "epoca", "pais", "etiquetes", "nota", "estrelles", "colleccio",
+               "separa")  # separa: si els CD de la caixa van separats («1») o són un sol àlbum («0»)
 CAMPS_PISTA = ("titol", "obra", "compositor", "interpret", "nota")
-CAMPS_PROPIS = ("etiquetes", "nota", "estrelles", "colleccio")  # els escriu l'usuari: no corregeixen cap dada dels fitxers
+CAMPS_PROPIS = ("etiquetes", "nota", "estrelles", "colleccio", "separa")  # els escriu l'usuari: no corregeixen cap dada dels fitxers
 
 ESQUEMA = """
 -- Llistes d'escolta. «regles» (JSON) defineix les automàtiques; NULL: feta a mà.
@@ -46,7 +47,8 @@ CREATE TABLE IF NOT EXISTS album(
     clau TEXT NOT NULL,
     titol TEXT NOT NULL, compositor TEXT, interpret TEXT, director TEXT,
     data TEXT, genere TEXT, epoca TEXT, pais TEXT,
-    caratula TEXT, incrustada INTEGER NOT NULL DEFAULT 0, llibrets TEXT NOT NULL DEFAULT '[]');
+    caratula TEXT, incrustada INTEGER NOT NULL DEFAULT 0, llibrets TEXT NOT NULL DEFAULT '[]',
+    caixa TEXT NOT NULL DEFAULT '', caratula_caixa TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS disc(
     id INTEGER PRIMARY KEY,
     album_id INTEGER NOT NULL REFERENCES album(id) ON DELETE CASCADE,
@@ -118,6 +120,10 @@ class Album:
     nota: str = ""
     estrelles: str = ""                         # d'"1" a "5"; buit: sense valorar
     colleccio: str = ""                         # nom de la col·lecció de CD on l'ha posat l'usuari
+    caixa: str = ""                             # la col·lecció que surt de les carpetes CD01, CD02…
+    caratula_caixa: str = ""
+    separa: str = ""
+    disc: int = 1                               # el número del primer disc
     afegit: int = 0                             # segons des de 1970
     vegades: int = 0                            # quants cops s'ha reproduït
     id: int = 0
@@ -221,11 +227,14 @@ class Biblioteca:
                 c.execute("INSERT OR IGNORE INTO incorporacio VALUES(?,?)", (a.clau, a.afegit))
                 a.id = c.execute(
                     "INSERT INTO album(carpeta,clau,titol,compositor,interpret,director,data,genere,epoca,pais,"
-                    "caratula,incrustada,llibrets) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "caratula,incrustada,llibrets,caixa,caratula_caixa) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (cami, a.clau, a.titol, a.compositor, a.interpret, a.director, a.data, a.genere,
                      a.epoca, a.pais,
                      self.relatiu(a.caratula), a.incrustada,
-                     json.dumps([self.relatiu(x) for x in a.llibrets]))).lastrowid
+                     json.dumps([self.relatiu(x) for x in a.llibrets]), a.caixa,
+                     self.relatiu(a.caratula_caixa))).lastrowid
+                if a.caixa:  # que continuïn separats encara que se n'esborrin o se'n copiïn només uns quants
+                    c.execute("INSERT OR IGNORE INTO correccio VALUES('album',?,'separa','1')", (a.clau,))
                 obres = [c.execute("INSERT INTO obra(album_id,titol) VALUES(?,?)",
                                    (a.id, o)).lastrowid for o in a.obres]
                 for numero, pistes in sorted(a.discos.items()):
@@ -245,6 +254,33 @@ class Biblioteca:
                 "SELECT clau,camp,valor FROM correccio WHERE ambit=?", (ambit,)):
             taula[clau][camp] = valor
         return taula
+
+    def separats(self):
+        """{clau: «1» o «0»} dels CD que se sap si van separats o en un sol àlbum. Per a l'escàner."""
+        return dict(self.con.execute("SELECT clau,valor FROM correccio WHERE ambit='album' AND camp='separa'"))
+
+    def canvis_separa(self, album, claus):
+        """Correccions perquè cada CD de l'àlbum en sigui un. claus: la de la primera pista de cada CD.
+
+        La classificació corregida passa a tots els CD, i el títol, a la col·lecció.
+        """
+        fets, canvis = self._correccions("album"), [("album", k, "separa", "1") for k in claus]
+        seus = fets.get(album.clau, {})
+        for camp in ("compositor", "interpret", "director", "data", "genere", "epoca", "pais", "etiquetes"):
+            if camp in seus:
+                canvis += [("album", k, camp, seus[camp]) for k in claus if camp not in fets.get(k, {})]
+        nom = seus.get("colleccio") or seus.get("titol")
+        if nom:
+            canvis += [("album", k, "colleccio", nom) for k in claus]
+        if "titol" in seus:
+            canvis.append(("album", album.clau, "titol", None))
+        return canvis
+
+    def torna_a_llegir(self, carpetes):
+        """La propera lectura no es fiarà del que hi ha desat d'aquestes carpetes."""
+        with self.con:
+            self.con.executemany("UPDATE carpeta SET signatura='' WHERE cami=?",
+                                 [(self.relatiu(c),) for c in carpetes])
 
     def desa_correccions(self, canvis):
         """canvis: [(àmbit, clau, camp, valor)]; el valor None treu la correcció.
@@ -337,6 +373,7 @@ class Biblioteca:
                     nous = [n + x[len(v):] if x.startswith(v + "/") else x for x in json.loads(llibrets)]
                     c.execute("UPDATE album SET carpeta=?,llibrets=? WHERE id=?", (desti, json.dumps(nous), i))
                     canvia("album", "caratula", v, n, "id=?", (i,))
+                    canvia("album", "caratula_caixa", v, n, "id=?", (i,))
                     canvia("pista", "fitxer", v, n, "disc_id IN (SELECT id FROM disc WHERE album_id=?)", (i,))
                 c.execute("DELETE FROM carpeta WHERE cami=?", (cami,))
             cua = json.loads(self.config("cua", "[]"))
@@ -445,12 +482,14 @@ class Biblioteca:
         filtre = "" if ids is None else f" WHERE id IN ({','.join(str(int(i)) for i in ids)})"
         files = self.con.execute(
             "SELECT id,clau,carpeta,titol,compositor,interpret,director,data,genere,epoca,pais,caratula,"
-            "incrustada,llibrets,COALESCE((SELECT i.data FROM incorporacio i "
+            "incrustada,llibrets,caixa,caixa AS colleccio,caratula_caixa,"
+            "COALESCE((SELECT MIN(numero) FROM disc WHERE album_id=album.id),1) AS disc,COALESCE((SELECT i.data FROM incorporacio i "
             "WHERE i.clau=album.clau),0) AS afegit,"
             "COALESCE((SELECT r.vegades FROM reproduccio r WHERE r.clau=album.clau),0) AS vegades,"
             "(SELECT COUNT(*) FROM disc WHERE album_id=album.id) AS cd FROM album" + filtre)
         albums = [Album(**{**dict(f), "carpeta": self.absolut(f["carpeta"]),
                            "caratula": self.absolut(f["caratula"]),
+                           "caratula_caixa": self.absolut(f["caratula_caixa"]),
                            "llibrets": [self.absolut(x) for x in json.loads(f["llibrets"])],
                            "incrustada": bool(f["incrustada"])}) for f in files]
         # Si s'ha corregit el compositor d'alguna pista, el de l'àlbum es torna a calcular.

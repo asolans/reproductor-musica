@@ -19,7 +19,8 @@ from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
 from .categories import AMBITS, compleix, estrelles  # noqa: E402
 from .colleccio import (  # noqa: E402
-    ORDRES_ALBUM, Colleccio, Grup, canvis_colleccio, canvis_estrelles, carrega_pistes, interval, ordena_albums)
+    ORDRES_ALBUM, Colleccio, Grup, canvis_ajunta, canvis_colleccio, canvis_estrelles, carrega_pistes, claus_cd,
+    interval, ordena_albums)
 from .colleccions import Agrupa, PaginaColleccio, Reanomena  # noqa: E402
 from .disc import PaginaDisc  # noqa: E402
 from .editor import EditorAlbums, EditorNota, EditorPistes  # noqa: E402
@@ -576,6 +577,28 @@ class Finestra(Adw.ApplicationWindow):
     def desfes_colleccio(self, nom):
         self.aplica(canvis_colleccio(self.colleccio.de_colleccio(nom), ""),
                     f"Col·lecció «{nom}» desfeta: els àlbums es conserven")
+
+    def separa_cd(self, album):
+        """Cada CD de l'àlbum passa a ser-ne un, dins d'una col·lecció."""
+        self.pistes_de([album])
+        self._reparteix_cd(album.carpeta, lambda: self.biblioteca.canvis_separa(album, claus_cd(album)),
+                           f"«{album.titol}» ara és una col·lecció")
+
+    def ajunta_cd(self, nom):
+        """El contrari: tots els CD de la caixa passen a ser discos d'un sol àlbum."""
+        albums = self.colleccio.de_colleccio(nom)
+        self._reparteix_cd(albums[0].carpeta, lambda: canvis_ajunta(albums), f"«{nom}» ara és un sol àlbum")
+
+    def _reparteix_cd(self, carpeta, canvis, missatge, es_pot_desfer=True):
+        """Desa la tria i torna a llegir la carpeta, que és qui reparteix els CD en àlbums."""
+        def fes():
+            desfer = self.biblioteca.desa_correccions(canvis())
+            self.biblioteca.torna_a_llegir([carpeta])
+            self.seleccio.set_active(False)
+            self._avisa_desfer(missatge, (lambda: self._reparteix_cd(carpeta, lambda: desfer, "Desfet", False))
+                               if es_pot_desfer else None)
+            self.actualitza()
+        self._sense_escanejar(fes)
 
     def _nom_existent(self, nom, albums):
         """Si una altra col·lecció es diu igual, llevat d'accents i majúscules, val el nom que ja té."""

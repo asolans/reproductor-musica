@@ -4,7 +4,7 @@ Reproductor i gestor de música per a Linux, centrat en la biblioteca i les car�
 per a col·leccions grans de discos, sobretot de música clàssica, i llegeix els fitxers `.cue`
 sense haver de partir el disc. La interfície és en català.
 
-**Versió 0.13.** Encara s'ha de provar a fons amb una col·lecció completa.
+**Versió 0.14.** Encara s'ha de provar a fons amb una col·lecció completa.
 
 ## Què fa
 
@@ -14,6 +14,7 @@ sense haver de partir el disc. La interfície és en català.
 - Salta de la música clàssica a la popular, o les mostra juntes, amb un sol clic.
 - Filtra per compositor, època, país, gènere, etiquetes i valoració.
 - Ordena els àlbums per compositor, títol, intèrprets, any, valoració, data d'incorporació o reproduccions.
+- Agrupa les caixes de molts CD en col·leccions, que ocupen una sola caràtula a la graella.
 - Compta quantes vegades s'ha reproduït cada disc.
 - Té llistes d'escolta fetes a mà i llistes automàtiques, que s'omplen soles segons uns filtres.
 - Mou àlbums de carpeta i n'envia a la paperera, sempre amb confirmació.
@@ -32,7 +33,7 @@ Funciona a banda del sistema, amb el seu propi entorn GNOME. Si encara no el ten
 Flathub el primer cop i ocupa entre 1 i 2 GB. És per a ordinadors de 64 bits (x86_64).
 
 ```sh
-flatpak install --user ./reproductor-musica_0.13_x86_64.flatpak
+flatpak install --user ./reproductor-musica_0.14_x86_64.flatpak
 ```
 
 Per seguretat, només pot veure la carpeta personal i els discos muntats a `/media`, `/run/media` i `/mnt`.
@@ -42,7 +43,7 @@ Per seguretat, només pot veure la carpeta personal i els discos muntats a `/med
 Ocupa molt poc, perquè fa servir el GTK i el GStreamer del sistema. `apt` instal·la el que hi falti.
 
 ```sh
-sudo apt install ./reproductor-musica_0.13_all.deb
+sudo apt install ./reproductor-musica_0.14_all.deb
 ```
 
 ### Des del codi

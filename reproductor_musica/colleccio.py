@@ -1,8 +1,9 @@
 """La biblioteca en memòria: cerca, ordenació i edició. No depèn de la interfície."""
+import os
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
-from .biblioteca import CAMPS_PROPIS
+from .biblioteca import CAMPS_PROPIS, resum_compositors
 from .categories import ajunta, compleix, separa, valors
 from .text import clau_ordre, normalitza
 
@@ -61,7 +62,7 @@ def _indexa(album):
     compositor = album.compositor if "compositor" in album.corregits else ""
     comu = normalitza(" ".join((album.titol, compositor, album.interpret, album.director,
                                 any_de(album), album.genere, album.epoca, album.pais,
-                                album.etiquetes, album.nota)))
+                                album.etiquetes, album.nota, album.colleccio)))
     for p in album.pistes:
         p.cerca = " ".join((normalitza(p.titol), normalitza(p.obra), normalitza(p.compositor),
                             normalitza(p.interpret), normalitza(p.nota), comu))
@@ -77,9 +78,90 @@ def carrega_pistes(biblioteca, albums):
         _indexa(a)
 
 
+def ordre_cd(a):
+    """L'ordre dins d'una col·lecció: el de les carpetes, amb els nombres en ordre numèric."""
+    return clau_ordre(a.carpeta), clau_ordre(a.titol), a.clau
+
+
+class Grup:
+    """Una col·lecció de CD, que a la graella ocupa el lloc d'un sol àlbum i en té els mateixos camps."""
+    estrelles = ""  # cada CD té les seves
+
+    def __init__(self, nom):
+        self.titol, self.clau = nom, f"colleccio:{nom}"
+        self.membres = []  # els àlbums que passen la cerca i els filtres
+        self._estat = None
+
+    def posa(self, tots, membres):
+        """tots: els àlbums de la col·lecció, en ordre. Retorna True si s'ha de tornar a dibuixar."""
+        compositors = {a.compositor for a in tots} - {""}
+        interprets = {a.interpret for a in tots} - {""}
+        portada = next((a for a in tots if a.caratula), tots[0])
+        self.membres = membres
+        self.compositor = compositors.pop() if len(compositors) == 1 else resum_compositors(
+            [p.compositor for a in tots for p in a.pistes or () if p.compositor]) or (
+            "Diversos compositors" if compositors else "")
+        self.interpret = interprets.pop() if len(interprets) == 1 else (
+            "Diversos intèrprets" if interprets else "")
+        self.caratula, self.incrustada = portada.caratula, portada.incrustada
+        self.data = min(filter(None, map(any_de, tots)), default="")
+        self.afegit = max(a.afegit for a in tots)
+        self.vegades = sum(a.vegades for a in tots)
+        self.total, self.cd = sum(a.cd for a in tots), sum(a.cd for a in membres)
+        estat = (self.compositor, self.interpret, self.caratula, self.incrustada, self.vegades, self.total, self.cd)
+        canvia, self._estat = estat != self._estat, estat
+        return canvia
+
+
+def de_la_mateixa_carpeta(arrel, albums, album):
+    """(nom de la carpeta que conté l'àlbum, àlbums que hi ha a dins); sense nom si és la de música."""
+    base = album.carpeta
+    if sum(a.carpeta == base for a in albums) < 2:  # si n'hi ha uns quants a la mateixa, és aquella
+        base = os.path.dirname(base)
+    if album.carpeta == arrel or base == arrel:
+        return "", []
+    return os.path.basename(base), [a for a in albums if a.carpeta == base or a.carpeta.startswith(base + os.sep)]
+
+
+def nom_proposat(arrel, albums, triats):
+    """El de la col·lecció que ja tenen o, si són tots els d'una carpeta, el de la carpeta."""
+    noms = {a.colleccio for a in triats} - {""}
+    if noms:
+        return noms.pop() if len(noms) == 1 else ""
+    nom, veins = de_la_mateixa_carpeta(arrel, albums, triats[0])
+    return nom if len(triats) > 1 and {id(a) for a in veins} == {id(a) for a in triats} else ""
+
+
 class Colleccio:
     def __init__(self, albums=()):
         self.albums = sorted(albums, key=ordre_album)
+        self._grups = {}  # nom -> Grup: es conserven perquè la graella no es torni a dibuixar sencera
+
+    def de_colleccio(self, nom):
+        """Els àlbums d'una col·lecció de CD, en ordre."""
+        return sorted((a for a in self.albums if a.colleccio == nom), key=ordre_cd)
+
+    def agrupa(self, albums, tocades=()):
+        """Posa un sol Grup en lloc dels àlbums de cada col·lecció.
+
+        Retorna (àlbums i grups, id() dels que s'han de tornar a dibuixar).
+        """
+        tots, visibles, solts = defaultdict(list), defaultdict(list), []
+        for a in self.albums:
+            if a.colleccio:
+                tots[a.colleccio].append(a)
+        for a in albums:
+            (visibles[a.colleccio] if a.colleccio else solts).append(a)
+        tocades = set(tocades)
+        for nom, membres in visibles.items():
+            grup = self._grups.setdefault(nom, Grup(nom))
+            if grup.posa(sorted(tots[nom], key=ordre_cd), sorted(membres, key=ordre_cd)):
+                tocades.add(id(grup))
+            solts.append(grup)
+        if visibles:
+            solts.sort(key=ordre_album)
+        self._grups = {nom: g for nom, g in self._grups.items() if nom in tots}
+        return solts, tocades
 
     @property
     def completa(self):
@@ -197,12 +279,17 @@ def canvis_estrelles(albums, quantes):
     return [("album", a.clau, "estrelles", nou or None) for a in albums if a.estrelles != nou]
 
 
+def canvis_colleccio(albums, nom):
+    """Posa els àlbums a la col·lecció; sense nom, els en treu."""
+    return [("album", a.clau, "colleccio", nom or None) for a in albums if a.colleccio != nom]
+
+
 def canvi_nota(ambit, element, text):
     text = text.strip()
     return [] if text == element.nota else [(ambit, element.clau, "nota", text or None)]
 
 
 def restaura(ambit, elements):
-    """Treu les correccions. Les etiquetes, les notes i les estrelles, no: es perdria el que ha escrit l'usuari."""
+    """Treu les correccions. Les etiquetes, les notes, les estrelles i les col·leccions, no: es perdria el que ha escrit l'usuari."""
     return [(ambit, x.clau, camp, None) for x in elements for camp in x.corregits
             if camp not in CAMPS_PROPIS]

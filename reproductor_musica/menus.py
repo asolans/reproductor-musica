@@ -119,7 +119,8 @@ def _valora(finestra, albums):
     d.present(finestra)
 
 
-def opcions_albums(finestra, albums):
+def opcions_albums(finestra, albums, colleccio=""):
+    """colleccio: el nom, si el menú és el d'una col·lecció de CD i els àlbums són els que se'n veuen."""
     un = albums[0] if len(albums) == 1 else None
     quins = "l'àlbum" if un else plural(len(albums), "àlbum", "àlbums")
     opcions = [("Reprodueix", lambda: finestra.motor.reprodueix(finestra.pistes_de(albums))),
@@ -128,6 +129,13 @@ def opcions_albums(finestra, albums):
     if un:
         opcions.append(_nota(finestra, "album", un))
     opcions.append(("Afegeix a una llista…", lambda: finestra.tria_llista(finestra.pistes_de(albums))))
+    if colleccio:
+        opcions.append(("Reanomena la col·lecció…", lambda: finestra.demana_nom(colleccio)))
+        opcions.append(("Desfés la col·lecció", lambda: finestra.desfes_colleccio(colleccio)))
+    else:
+        opcions.append(("Agrupa com a col·lecció…", lambda: finestra.demana_agrupar(albums)))
+        if any(a.colleccio for a in albums):
+            opcions.append(("Treu de la col·lecció", lambda: finestra.agrupa(albums, "")))
     if un:
         opcions.append(("Obre la carpeta", lambda: finestra.obre_fitxer(un.carpeta)))
     opcions.append(("Mou a una altra carpeta…", lambda: finestra.mou_albums(albums)))

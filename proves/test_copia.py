@@ -57,7 +57,7 @@ class BibliotecaNova(unittest.TestCase):
         imatge(self.d / "x.png")
         p, pv, pb = (self.pistes_de([x])[0] for x in (a, v, bach))
         self.b.desa_correccions([
-            ("album", a.clau, "estrelles", "5"), ("album", a.clau, "caratula", str(self.d / "x.png")),
+            ("album", a.clau, "estrelles", "5"), ("album", a.clau, "colleccio", "Caixa"), ("album", a.clau, "caratula", str(self.d / "x.png")),
             ("album", v.clau, "etiquetes", "estiu"), ("pista", pv.clau, "nota", "Bonica"),
             ("album", bach.clau, "nota", "No hi ha d'anar")])
         with self.b.con as con:
@@ -74,6 +74,7 @@ class BibliotecaNova(unittest.TestCase):
         self.assertEqual(arbre(self.desti), {
             k: c for k, c in abans.items() if k.startswith(("Àlbum/", "Itàlia/")) and "Extra" not in k})
         nous = {os.path.basename(x.carpeta): x for x in nova.albums()}
+        self.assertEqual(nous["Àlbum"].colleccio, "Caixa")
         self.assertEqual((nous["Àlbum"].estrelles, nous["Vivaldi"].etiquetes, nous["Vivaldi"].afegit),
                          ("5", "estiu", 1000))
         self.assertEqual(nous["Vivaldi"].pais, v.pais)

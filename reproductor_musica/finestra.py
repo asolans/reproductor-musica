@@ -19,7 +19,8 @@ from .caratules import Caratules  # noqa: E402
 from .controls import Botons, Progres  # noqa: E402
 from .categories import AMBITS, compleix, estrelles  # noqa: E402
 from .colleccio import (  # noqa: E402
-    ORDRES_ALBUM, Colleccio, canvis_estrelles, carrega_pistes, interval, ordena_albums)
+    ORDRES_ALBUM, Colleccio, Grup, canvis_colleccio, canvis_estrelles, carrega_pistes, interval, ordena_albums)
+from .colleccions import Agrupa, PaginaColleccio, Reanomena  # noqa: E402
 from .disc import PaginaDisc  # noqa: E402
 from .editor import EditorAlbums, EditorNota, EditorPistes  # noqa: E402
 from .escoltes import Escolta  # noqa: E402
@@ -33,6 +34,7 @@ from .miniatura import Miniatura  # noqa: E402
 from .models import Model  # noqa: E402
 from .motor import ATURAT, PAUSA, Motor  # noqa: E402
 from .mpris import Mpris  # noqa: E402
+from .text import normalitza  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -117,12 +119,13 @@ class Finestra(Adw.ApplicationWindow):
         self._triats = set()     # claus dels àlbums seleccionats a la graella
         self._amb_tecles = False  # la selecció ha començat amb el teclat, i no amb el botó
         self._ancora = None      # clau de l'àlbum on comença l'interval de Maj+clic
-        self._cel_les = {}       # caixa visible -> àlbum
+        self._cel_les = {}       # caixa visible -> àlbum o col·lecció
+        self._filtrats = set()   # id() dels àlbums que passen la cerca i els filtres
         self._carrega_num = 0    # descarta les càrregues que ja són velles
 
         self.model_albums = Model()
         self.graella = Gtk.GridView(model=Gtk.NoSelection(model=self.model_albums),
-                                    factory=self._fabrica(), single_click_activate=True,
+                                    factory=self.fabrica(self._cel_les), single_click_activate=True,
                                     min_columns=2, max_columns=14)
         self.graella.add_css_class("albums")
         self.graella.connect("activate", lambda _g, i: self._activa_album(self.model_albums.dades[i]))
@@ -298,7 +301,8 @@ class Finestra(Adw.ApplicationWindow):
             self.add_action(a)
             app.set_accels_for_action(f"win.{nom}", tecles)
 
-    def _fabrica(self):
+    def fabrica(self, cel_les):
+        """Pinta els àlbums i les col·leccions d'una graella. cel_les: s'hi apunta què mostra cada caixa."""
         f = Gtk.SignalListItemFactory()
 
         def prepara(_f, item):
@@ -323,22 +327,26 @@ class Finestra(Adw.ApplicationWindow):
         def lliga(_f, item):
             caixa, a = item.get_child(), item.get_item().dada
             caixa.imatge.posa(a)
-            self._cel_les[caixa] = a
+            cel_les[caixa] = a
+            grup = isinstance(a, Grup)
+            (caixa.add_css_class if grup else caixa.remove_css_class)("pila-cd")
             self._pinta_triat(caixa, a)
             caixa.titol.set_label(a.titol)
             caixa.compositor.set_label(a.compositor)
-            caixa.estrelles.set_label(estrelles(a.estrelles))
+            # Les col·leccions no tenen estrelles: al seu lloc hi diu quants CD són.
+            quants = (f"{a.cd} de " if a.cd < a.total else "") + plural(a.total, "CD", "CD") if grup else ""
+            caixa.estrelles.set_label(quants or estrelles(a.estrelles))
             caixa.vegades.set_label(f"▶\ufe0e {a.vegades}" if a.vegades else "")
             # Els instruments entre parèntesis allarguen massa el text de la graella.
             caixa.interpret.set_label(re.sub(r"\s*\([^)]*\)", "", a.interpret))
             cops = f"Reproduccions: {a.vegades}" if a.vegades else ""
-            caixa.set_tooltip_text("\n".join(x for x in (a.titol, a.compositor, a.interpret, cops) if x))
+            caixa.set_tooltip_text("\n".join(x for x in (a.titol, a.compositor, a.interpret, quants, cops) if x))
 
         f.connect("setup", prepara)
         f.connect("bind", lliga)
         def deslliga(_f, item):
             item.get_child().imatge.posa(None)
-            self._cel_les.pop(item.get_child(), None)
+            cel_les.pop(item.get_child(), None)
 
         f.connect("unbind", deslliga)
         return f
@@ -417,6 +425,8 @@ class Finestra(Adw.ApplicationWindow):
         self.filtres.desa.set_visible(filtrat)
         # A «Llistes» no es veuen ni la cerca ni els filtres: s'hi mostra el total.
         self._mostra_quants_cd(albums if filtrat and self.vistes.get_visible_child() is not self.llistes else None)
+        self._filtrats = {id(a) for a in albums}
+        albums, tocades = self.colleccio.agrupa(albums, tocades)
         albums = ordena_albums(albums, self._ordre, self._invers)
         for nom, dades in (("albums", albums), ("pistes", pistes)):
             _, abans = self._pendents.get(nom, (None, set()))
@@ -439,7 +449,7 @@ class Finestra(Adw.ApplicationWindow):
     def _mostra_quants_cd(self, filtrats=None):
         tots = self.colleccio.albums
         total = plural(sum(a.cd for a in tots), "CD", "CD")
-        text = f"La col·lecció té {total} en {plural(len(tots), 'àlbum', 'àlbums')}"
+        text = f"La biblioteca té {total} en {plural(len(tots), 'àlbum', 'àlbums')}"
         if filtrats is not None:
             cd = sum(a.cd for a in filtrats)
             total = f"{cd:,} de ".replace(",", ".") + total
@@ -543,6 +553,50 @@ class Finestra(Adw.ApplicationWindow):
     def valora(self, albums, quantes):
         self.aplica(canvis_estrelles(albums, quantes),
                     f"Valoració: {estrelles(quantes)}" if quantes else "Valoració treta")
+
+    # --- Col·leccions de CD ---
+    def demana_agrupar(self, albums):
+        Agrupa(self, albums).present(self)
+
+    def demana_nom(self, nom):
+        Reanomena(self, nom).present(self)
+
+    def agrupa(self, albums, nom):
+        """Posa els àlbums en una col·lecció; sense nom, els en treu."""
+        nom = self._nom_existent(nom, albums)
+        canvis = canvis_colleccio(albums, nom)
+        quants = plural(len(canvis), "àlbum", "àlbums")
+        self.aplica(canvis, f"{quants} a la col·lecció «{nom}»" if nom else f"{quants} fora de la col·lecció")
+        self.seleccio.set_active(False)
+
+    def reanomena_colleccio(self, vell, nom):
+        albums = self.colleccio.de_colleccio(vell)
+        self.aplica(canvis_colleccio(albums, self._nom_existent(nom, albums)), "Col·lecció reanomenada")
+
+    def desfes_colleccio(self, nom):
+        self.aplica(canvis_colleccio(self.colleccio.de_colleccio(nom), ""),
+                    f"Col·lecció «{nom}» desfeta: els àlbums es conserven")
+
+    def _nom_existent(self, nom, albums):
+        """Si una altra col·lecció es diu igual, llevat d'accents i majúscules, val el nom que ja té."""
+        nom, seus = " ".join(nom.split()), {id(a) for a in albums}
+        return next((a.colleccio for a in self.colleccio.albums if a.colleccio and id(a) not in seus
+                     and normalitza(a.colleccio) == normalitza(nom)), nom)
+
+    def es_veu(self, album):
+        """Si passa la cerca i els filtres actuals."""
+        return id(album) in self._filtrats
+
+    def obre_colleccio(self, nom):
+        for pagina in self.navegacio.get_navigation_stack():
+            if isinstance(pagina, PaginaColleccio) and pagina.nom == nom:
+                self.navegacio.pop_to_page(pagina)
+                return
+        self.navegacio.push(PaginaColleccio(self, nom))
+
+    def _refresca_colleccio(self, pagina):
+        if not pagina.refresca():
+            self.navegacio.pop()
 
     def _avisa_desfer(self, missatge, desfes=None):
         avis = Adw.Toast(title=GLib.markup_escape_text(missatge), timeout=8)
@@ -971,6 +1025,8 @@ class Finestra(Adw.ApplicationWindow):
                 self.navegacio.pop()
         elif isinstance(pagina, PaginaLlista):
             pagina.refresca()
+        elif isinstance(pagina, PaginaColleccio):
+            self._refresca_colleccio(pagina)
         if self.motor.pista:
             self._mostra_pista()
             self.mpris.refresca()
@@ -1026,6 +1082,11 @@ class Finestra(Adw.ApplicationWindow):
                         self.vistes.get_visible_child() is not self.llistes and bool(self._triats)))
 
     def _canvi_pagina(self):
+        pagina = self.navegacio.get_visible_page()
+        if isinstance(pagina, PaginaColleccio):
+            # Mentre era a sota, els discos poden haver canviat. Més tard: ara encara s'hi està navegant.
+            GLib.idle_add(lambda: self._refresca_colleccio(pagina)
+                          if self.navegacio.get_visible_page() is pagina else None)
         self._estat_accio()
         self._marca()
 
@@ -1050,8 +1111,11 @@ class Finestra(Adw.ApplicationWindow):
 
     def _activa_album(self, album):
         if not self.seleccio.get_active():
-            self.obre_album(album)
-        elif self._amb_tecles and album.clau not in self._triats:
+            if isinstance(album, Grup):
+                self.obre_colleccio(album.titol)
+            else:
+                self.obre_album(album)
+        elif self._amb_tecles and not self._es_triat(album):
             self.seleccio.set_active(False)  # un clic fora de la selecció la treu
         else:
             self._commuta_album(album)
@@ -1061,8 +1125,17 @@ class Finestra(Adw.ApplicationWindow):
             self._amb_tecles = True
             self.seleccio.set_active(True)
 
+    @staticmethod
+    def _claus(elements):
+        """Les claus dels àlbums. D'una col·lecció, només els que passen la cerca i els filtres."""
+        return {a.clau for x in elements for a in x.membres}
+
+    def _es_triat(self, element):
+        return self._claus([element]) <= self._triats
+
     def _commuta_album(self, album):
-        self._triats ^= {album.clau}
+        claus = self._claus([album])
+        self._triats = self._triats - claus if claus <= self._triats else self._triats | claus
         self._ancora = album.clau
         self._compta()
 
@@ -1081,6 +1154,7 @@ class Finestra(Adw.ApplicationWindow):
         if self._ancora not in claus:
             self._ancora = album.clau
         tram = interval(claus, self._ancora, album.clau)
+        tram = self._claus(x for x in self.model_albums.dades if x.clau in tram)
         self._triats = self._triats | tram if ctrl else tram
         self._compta()
 
@@ -1098,26 +1172,26 @@ class Finestra(Adw.ApplicationWindow):
         if Gdk.keyval_to_lower(tecla) == Gdk.KEY_a and mods == Gdk.ModifierType.CONTROL_MASK \
                 and self.model_albums.dades:
             self._selecciona_amb_tecles()
-            self._triats |= {a.clau for a in self.model_albums.dades}
+            self._triats |= self._claus(self.model_albums.dades)
             self._compta()
             return True
         return False
 
     def _opcions_album(self, album):
         """Si l'àlbum és un dels seleccionats, el menú val per a tots."""
-        if album.clau not in self._triats:
-            return opcions_albums(self, [album])
+        if not self._es_triat(album):
+            return opcions_albums(self, album.membres, album.titol if isinstance(album, Grup) else "")
         albums = ordena_albums(self.colleccio.albums, self._ordre, self._invers)
         return opcions_albums(self, [a for a in albums if a.clau in self._triats])
 
     def _tria_tots(self):
         """Selecciona tots els àlbums que es veuen amb la cerca i els filtres actuals."""
-        visibles = {a.clau for a in self.model_albums.dades}
+        visibles = self._claus(self.model_albums.dades)
         self._triats = self._triats - visibles if visibles <= self._triats else self._triats | visibles
         self._compta()
 
     def _pinta_triat(self, caixa, album):
-        (caixa.add_css_class if album.clau in self._triats else caixa.remove_css_class)("triat")
+        (caixa.add_css_class if self._es_triat(album) else caixa.remove_css_class)("triat")
 
     def _compta(self):
         for caixa, album in self._cel_les.items():
@@ -1183,6 +1257,8 @@ class Finestra(Adw.ApplicationWindow):
         if isinstance(pagina, PaginaDisc) and pagina.album.clau == p.album.clau:
             pagina.album.vegades = p.album.vegades
             pagina.mostra_reproduccions()
+        elif isinstance(pagina, PaginaColleccio):
+            pagina.refresca()
 
     def _canvi_estat(self, motor):
         self._marca()

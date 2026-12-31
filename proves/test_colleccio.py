@@ -17,8 +17,8 @@ from reproductor_musica import esborra, escaner, rutes, trasllat  # noqa: E402
 from reproductor_musica.biblioteca import Album, Biblioteca, Pista  # noqa: E402
 from reproductor_musica.categories import descriu_regles, ordena  # noqa: E402
 from reproductor_musica.colleccio import (  # noqa: E402
-    Colleccio, canvi_nota, canvis_album, canvis_estrelles, canvis_etiquetes, canvis_pistes, carrega_pistes,
-    interval, ordena_albums, restaura)
+    Colleccio, Grup, canvi_nota, canvis_album, canvis_colleccio, canvis_estrelles, canvis_etiquetes, canvis_pistes, carrega_pistes,
+    de_la_mateixa_carpeta, interval, nom_proposat, ordena_albums, restaura)
 from reproductor_musica.llistes import contingut, mou  # noqa: E402
 from reproductor_musica.models import Model  # noqa: E402
 from reproductor_musica.text import clau_ordre  # noqa: E402
@@ -238,6 +238,53 @@ class Colleccions(unittest.TestCase):
         self.assertEqual((self.a.estrelles, canvis_estrelles([self.a], 0)), ("", []))
         x, y, z = (Album(t, "", estrelles=e) for t, e in (("x", "2"), ("y", ""), ("z", "5")))
         self.assertEqual(ordena_albums([x, y, z], "estrelles"), [z, x, y])
+
+    def test_colleccio_es_conserva(self):
+        desfer = self.aplica(canvis_colleccio([self.a], "Integral"))
+        self.assertEqual(canvis_colleccio([self.a], "Integral"), [])
+        self.aplica(restaura("album", [self.a]))
+        (self.musica / "Àlbum").rename(self.musica / "Mogut")
+        self.llegeix()
+        self.assertEqual((self.a.colleccio, self.c.valors("colleccio")), ("Integral", {"Integral"}))
+        self.assertEqual(self.c.cerca("integral")[0], [self.a])
+        self.aplica(desfer)
+        self.assertEqual((self.a.colleccio, self.c.cerca("integral")[0]), ("", []))
+
+    def test_agrupa(self):
+        def album(titol, carpeta, colleccio="Caixa", **k):
+            return Album(titol, f"/m/{carpeta}", colleccio=colleccio, cd=1, clau=titol, **k)
+        x = album("x", "Caixa/10 - x", compositor="Bach", interpret="A", afegit=5, vegades=2, data="1990")
+        y = album("y", "Caixa/2 - y", compositor="Bach", interpret="B", afegit=9, vegades=1, data="1980",
+                  caratula="/y.jpg")
+        z = album("z", "z", "", compositor="Alb")
+        c = Colleccio([x, y, z])
+        elements, tocats = c.agrupa(c.albums)
+        self.assertEqual(elements[0], z)
+        [grup] = elements[1:]
+        self.assertIsInstance(grup, Grup)
+        self.assertEqual(tocats, {id(grup)})
+        self.assertEqual(grup.membres, [y, x])  # «2» abans de «10»
+        self.assertEqual((grup.titol, grup.compositor, grup.interpret, grup.caratula, grup.data, grup.afegit,
+                          grup.vegades, grup.cd, grup.total),
+                         ("Caixa", "Bach", "Diversos intèrprets", "/y.jpg", "1980", 9, 3, 2, 2))
+        for ordre in ("compositor", "titol", "interpret", "any", "estrelles", "afegit", "vegades"):
+            self.assertCountEqual(ordena_albums(elements, ordre), elements)
+        # Sense canvis és el mateix objecte i no es torna a dibuixar; amb un filtre, només canvien els CD visibles.
+        self.assertEqual(c.agrupa(c.albums), (elements, set()))
+        self.assertEqual(c.agrupa([x]), ([grup], {id(grup)}))
+        self.assertEqual((grup.membres, grup.cd, grup.total, grup.vegades), ([x], 1, 2, 3))
+        self.assertEqual(c.agrupa([z], {7}), ([z], {7}))
+
+    def test_proposta_de_nom(self):
+        x, y, z = (Album(t, f"/m/{t}") for t in ("Caixa/1", "Caixa/2", "z"))
+        tots = [x, y, z]
+        self.assertEqual(de_la_mateixa_carpeta("/m", tots, x), ("Caixa", [x, y]))
+        self.assertEqual(de_la_mateixa_carpeta("/m", tots, z), ("", []))
+        self.assertEqual([nom_proposat("/m", tots, q) for q in ([x, y], [x], [y, z], [z])], ["Caixa", "", "", ""])
+        x.colleccio = "Meva"
+        self.assertEqual(nom_proposat("/m", tots, [x, z]), "Meva")
+        junts = [Album(t, "/m/Junts") for t in "ab"]
+        self.assertEqual(de_la_mateixa_carpeta("/m", tots + junts, junts[0]), ("Junts", junts))
 
 
 class LlistesEscolta(Colleccions):

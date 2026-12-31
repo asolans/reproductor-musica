@@ -10,7 +10,7 @@ from .text import normalitza
 _CAMPS_ALBUM = (("titol", "Títol"), ("compositor", "Compositor"), ("interpret", "Intèrprets"),
                 ("director", "Direcció"), ("data", "Any"))
 _CLASSIFICACIO = (("epoca", "Època"), ("pais", "País"), ("genere", "Gènere"))
-_AMB_LLISTA = {"compositor": (), "epoca": (*EPOQUES, POPULAR), "pais": PAISOS, "genere": (), "etiquetes": ()}
+_AMB_LLISTA = {"compositor": (), "epoca": (*EPOQUES, POPULAR), "pais": PAISOS, "genere": (), "etiquetes": (), "colleccio": ()}
 
 
 def boto_valors(fila, camp, colleccio, afegeix=False):

@@ -22,3 +22,9 @@ gridview.albums > child { padding: 12px; border-radius: 14px; }
 .llista-escolta > row { border-radius: 10px; padding: 0 10px; }
 .deixa-abans { box-shadow: 0 -2px 0 var(--accent-bg-color); }
 .deixa-despres { box-shadow: 0 2px 0 var(--accent-bg-color); }
+
+/* Una col·lecció de CD: dues caràtules més que treuen el cap per darrere. */
+.pila-cd .caratula {
+  box-shadow: 5px -5px 0 -1px color-mix(in srgb, var(--window-bg-color) 72%, var(--window-fg-color)),
+              10px -10px 0 -2px color-mix(in srgb, var(--window-bg-color) 85%, var(--window-fg-color));
+}

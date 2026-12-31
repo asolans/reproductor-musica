@@ -18,9 +18,9 @@ VERSIO_ESQUEMA = 5
 # Taules que es poden refer llegint la música. La resta, mai: és feina de l'usuari.
 _DERIVADES = ("pista", "obra", "disc", "album", "carpeta")
 CAMPS_ALBUM = ("titol", "compositor", "interpret", "director", "data", "genere", "caratula",
-               "epoca", "pais", "etiquetes", "nota", "estrelles")
+               "epoca", "pais", "etiquetes", "nota", "estrelles", "colleccio")
 CAMPS_PISTA = ("titol", "obra", "compositor", "interpret", "nota")
-CAMPS_PROPIS = ("etiquetes", "nota", "estrelles")  # els escriu l'usuari: no corregeixen cap dada dels fitxers
+CAMPS_PROPIS = ("etiquetes", "nota", "estrelles", "colleccio")  # els escriu l'usuari: no corregeixen cap dada dels fitxers
 
 ESQUEMA = """
 -- Llistes d'escolta. «regles» (JSON) defineix les automàtiques; NULL: feta a mà.
@@ -117,6 +117,7 @@ class Album:
     llibrets: list = field(default_factory=list)
     nota: str = ""
     estrelles: str = ""                         # d'"1" a "5"; buit: sense valorar
+    colleccio: str = ""                         # nom de la col·lecció de CD on l'ha posat l'usuari
     afegit: int = 0                             # segons des de 1970
     vegades: int = 0                            # quants cops s'ha reproduït
     id: int = 0
@@ -126,6 +127,11 @@ class Album:
     pistes: list | None = None                  # es carreguen quan calen
     discos: dict = field(default_factory=dict)   # número -> [Pista], només en escanejar
     obres: list = field(default_factory=list)    # títols; Pista.obra_id n'és l'índex
+
+    @property
+    def membres(self):
+        """Els àlbums que representa a la graella: només ell. Vegeu «colleccio.Grup»."""
+        return [self]
 
 
 def resum_compositors(noms):

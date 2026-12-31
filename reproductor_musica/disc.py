@@ -77,6 +77,12 @@ class PaginaDisc(Adw.NavigationPage):
         peces = [album.data, plural(len(self.pistes), "pista", "pistes"),
                  temps(sum(p.durada_ns for p in self.pistes))]
         fitxa.append(etiqueta(" · ".join(x for x in peces if x), "dim-label", "caption", linies=0))
+        if album.colleccio:
+            b = Gtk.Button(child=etiqueta(album.colleccio, max_width_chars=26), halign=Gtk.Align.START,
+                           tooltip_text="Mostra la col·lecció")
+            b.add_css_class("pastilla")
+            b.connect("clicked", lambda *_: self.finestra.obre_colleccio(album.colleccio))
+            fitxa.append(b)
         if album.afegit:
             fitxa.append(etiqueta(f"Incorporat el {time.strftime('%d/%m/%Y', time.localtime(album.afegit))}",
                                   "dim-label", "caption"))

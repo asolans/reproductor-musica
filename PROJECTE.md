@@ -199,7 +199,7 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   `biblioteca` (SQLite), `colleccio` (cerca, ordre i edició en memòria), `caratules`
   (miniatures), `motor` (GStreamer), `escoltes` (quan es compta una reproducció), `mpris` (tecles multimèdia) i la interfície:
   `finestra`, `disc`, `llista` (vista de pistes), `llistes` (d'escolta), `filtres`, `editor`, `models`, `ginys`,
-  `esborra` (paperera), `trasllat` (canvis de carpeta), `copia` (còpies a una altra biblioteca), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
+  `colleccions` (diàlegs i pàgina de les col·leccions de CD), `esborra` (paperera), `trasllat` (canvis de carpeta), `copia` (còpies a una altra biblioteca), `miniatura` i `controls` (botons i barra de progrés, compartits per la barra i la miniatura).
 - Si es canvia la manera de llegir els discos, cal canviar `VERSIO` a `escaner.py`. Si es
   canvien les taules, `VERSIO_ESQUEMA` a `biblioteca.py`: només s'esborren les taules
   de `_DERIVADES`, mai les que contenen feina de l'usuari.
@@ -210,6 +210,18 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
   - Un àlbum de dos discos compta com a dos; un sense número de disc, com a un. Amb filtres se sumen tots els CD dels
     àlbums que es mostren, encara que la cerca només encerti pistes d'un dels discos.
   - `Biblioteca.albums` ja porta els CD de cada àlbum (`Album.cd`): en filtrar només se sumen, sense tornar a la base de dades.
+- **Col·leccions de CD** (`colleccions.py`): els àlbums d'una caixa o edició gran ocupen una sola caràtula a la graella.
+  - Es fan a mà, amb «Agrupa com a col·lecció…» al menú del botó dret: els àlbums seleccionats o, des d'un de sol, tots els de la
+    seva carpeta. Amb el nom d'una que ja existeix, s'hi afegeixen. «Treu de la col·lecció» i «Desfés la col·lecció» no toquen cap
+    fitxer. No es dedueix de les carpetes: `clàssica/Itàlia` té desenes d'àlbums i no és cap col·lecció.
+  - Es desa el nom a cada àlbum, com les estrelles (`correccio`, camp `colleccio`): es conserva en moure, i va a les còpies.
+  - A la graella hi ha un `Grup` (`colleccio.py`), amb els mateixos camps que un `Album`. `membres` són els àlbums que representa
+    qualsevol dels dos: per a la selecció i els menús s'ha de fer servir sempre això.
+  - Amb una cerca o filtres diu «3 de 50 CD» i en obrir-la només es veuen aquests, amb «Mostra'ls tots». El menú i la selecció també
+    valen només per als que es veuen, també per esborrar; reanomenar i desfer, per a tota la col·lecció.
+  - La caràtula és la del primer CD que en té; dins, van per l'ordre de les carpetes. Les reproduccions se sumen, la data
+    d'incorporació és la de l'última, l'any és el primer, i no té estrelles pròpies (en ordenar per estrelles va al final).
+  - «Pistes» i les llistes automàtiques no agrupen res.
 - **Clàssica i popular:** el commutador «Tot / Clàssica / Popular», a l'esquerra dels filtres, i Ctrl+1, Ctrl+2 i Ctrl+3.
   - És popular l'àlbum amb l'època «Popular» (`categories.POPULAR`, sense mirar majúscules); la resta és clàssica, també la que no té època.
   - Es combina amb la cerca i els altres filtres, i els recomptes en depenen. «Treu tots els filtres» no el toca. Es recorda en tancar (`config`: `ambit`).
@@ -337,6 +349,9 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **nombre de CD a la finestra principal**, total i filtrat (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **commutador entre clàssica i popular** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **recompte de reproduccions de cada disc, i ordenar-los per aquest número** (30 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **col·leccions de CD, agrupades a mà** (31 de desembre de 2026). El comportament és a «Com funciona».
+- [ ] Col·leccions, segon pas: detectar soles les carpetes `CD01`, `CD02`… a partir de 10 CD, i que cada CD sigui un àlbum amb
+  el seu títol i intèrpret (ara són un sol àlbum). S'ha de poder canviar en cada cas, per les òperes llargues. Cal una col·lecció real per provar-ho.
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

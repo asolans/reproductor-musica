@@ -43,19 +43,6 @@ class Agrupa(Adw.AlertDialog):
         estat()
 
 
-class Reanomena(Adw.AlertDialog):
-    def __init__(self, finestra, nom):
-        super().__init__(heading="Reanomena la col·lecció", close_response="cancela", default_response="desa")
-        self.nom = Gtk.Entry(text=nom, activates_default=True, width_chars=36)
-        self.set_extra_child(self.nom)
-        self.add_response("cancela", "Cancel·la")
-        self.add_response("desa", "Desa")
-        self.set_response_appearance("desa", Adw.ResponseAppearance.SUGGESTED)
-        self.nom.connect("changed", lambda e: self.set_response_enabled("desa", bool(e.get_text().strip())))
-        self.connect("response", lambda d, r: finestra.reanomena_colleccio(nom, d.nom.get_text())
-                     if r == "desa" else None)
-
-
 class PaginaColleccio(Adw.NavigationPage):
     """Els CD d'una col·lecció. Si hi ha una cerca o filtres, d'entrada només els que hi surten."""
 
@@ -89,8 +76,7 @@ class PaginaColleccio(Adw.NavigationPage):
         for w in (textos, self.commuta, repro):
             dalt.append(w)
         capcalera = Adw.HeaderBar()
-        capcalera.pack_end(boto("document-edit-symbolic", "Reanomena la col·lecció",
-                                lambda: Reanomena(finestra, self.nom).present(finestra)))
+        capcalera.pack_end(boto("document-edit-symbolic", "Edita la col·lecció (Ctrl+E)", self.edita))
         vista = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=graella, hscrollbar_policy=Gtk.PolicyType.NEVER))
         vista.add_top_bar(capcalera)
         vista.add_top_bar(dalt)
@@ -117,7 +103,8 @@ class PaginaColleccio(Adw.NavigationPage):
         filtrat = len(visibles) < len(tots)
         mostra = tots if self._tots else visibles
         total = plural(sum(a.cd for a in tots), "CD", "CD")
-        self.detall.set_label(total if mostra is tots or not filtrat else
+        comuns = [v.pop() for v in ({a.compositor for a in tots}, {a.interpret for a in tots}) if len(v) == 1]
+        self.detall.set_label(" · ".join([x for x in comuns if x] + [total]) if mostra is tots or not filtrat else
                               f"{sum(a.cd for a in visibles)} de {total}, amb la cerca o els filtres actuals")
         self.commuta.set_visible(filtrat)
         self.commuta.set_label("Només els filtrats" if self._tots else "Mostra'ls tots")
@@ -126,6 +113,9 @@ class PaginaColleccio(Adw.NavigationPage):
                                                          a.caratula, a.incrustada) for a in mostra}
         self.model.posa(mostra, {i for i, estat in self._pintats.items() if pintats.get(i, estat) != estat})
         return True
+
+    def edita(self):
+        self.finestra.edita_colleccio(self.nom)
 
     def _commuta(self):
         self._tots = not self._tots

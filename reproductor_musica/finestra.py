@@ -21,9 +21,9 @@ from .categories import AMBITS, compleix, estrelles  # noqa: E402
 from .colleccio import (  # noqa: E402
     ORDRES_ALBUM, Colleccio, Grup, canvis_ajunta, canvis_colleccio, canvis_estrelles, carrega_pistes, claus_cd,
     interval, ordena_albums)
-from .colleccions import Agrupa, PaginaColleccio, Reanomena  # noqa: E402
+from .colleccions import Agrupa, PaginaColleccio  # noqa: E402
 from .disc import PaginaDisc  # noqa: E402
-from .editor import EditorAlbums, EditorNota, EditorPistes  # noqa: E402
+from .editor import EditorAlbums, EditorColleccio, EditorNota, EditorPistes  # noqa: E402
 from .escoltes import Escolta  # noqa: E402
 from .filtres import Filtres  # noqa: E402
 from .ginys import GENERICA, NOTA, Imatge, etiqueta, plural  # noqa: E402
@@ -559,20 +559,16 @@ class Finestra(Adw.ApplicationWindow):
     def demana_agrupar(self, albums):
         Agrupa(self, albums).present(self)
 
-    def demana_nom(self, nom):
-        Reanomena(self, nom).present(self)
+    def edita_colleccio(self, nom):
+        EditorColleccio(self, nom).present(self)
 
     def agrupa(self, albums, nom):
         """Posa els àlbums en una col·lecció; sense nom, els en treu."""
-        nom = self._nom_existent(nom, albums)
+        nom = self.nom_existent(nom, albums)
         canvis = canvis_colleccio(albums, nom)
         quants = plural(len(canvis), "àlbum", "àlbums")
         self.aplica(canvis, f"{quants} a la col·lecció «{nom}»" if nom else f"{quants} fora de la col·lecció")
         self.seleccio.set_active(False)
-
-    def reanomena_colleccio(self, vell, nom):
-        albums = self.colleccio.de_colleccio(vell)
-        self.aplica(canvis_colleccio(albums, self._nom_existent(nom, albums)), "Col·lecció reanomenada")
 
     def desfes_colleccio(self, nom):
         self.aplica(canvis_colleccio(self.colleccio.de_colleccio(nom), ""),
@@ -600,7 +596,7 @@ class Finestra(Adw.ApplicationWindow):
             self.actualitza()
         self._sense_escanejar(fes)
 
-    def _nom_existent(self, nom, albums):
+    def nom_existent(self, nom, albums):
         """Si una altra col·lecció es diu igual, llevat d'accents i majúscules, val el nom que ja té."""
         nom, seus = " ".join(nom.split()), {id(a) for a in albums}
         return next((a.colleccio for a in self.colleccio.albums if a.colleccio and id(a) not in seus
@@ -1059,7 +1055,7 @@ class Finestra(Adw.ApplicationWindow):
         pagina = self.navegacio.get_visible_page()
         if self.get_visible_dialog():
             return
-        if isinstance(pagina, PaginaDisc):
+        if isinstance(pagina, (PaginaDisc, PaginaColleccio)):
             pagina.edita()
         elif pagina is not self.inici:
             return
@@ -1098,7 +1094,7 @@ class Finestra(Adw.ApplicationWindow):
         self._estat_accio()
 
     def _estat_accio(self):
-        al_disc = isinstance(self.navegacio.get_visible_page(), PaginaDisc)
+        al_disc = isinstance(self.navegacio.get_visible_page(), (PaginaDisc, PaginaColleccio))
         a_la_llista = self.vistes.get_visible_child() is self.llista
         self.lookup_action("edita").set_enabled(
             al_disc or (self.llista.quantes > 0 if a_la_llista else

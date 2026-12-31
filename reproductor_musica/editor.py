@@ -3,7 +3,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from .biblioteca import CAMPS_PROPIS
 from .categories import EPOQUES, PAISOS, POPULAR, ajunta, ordena, separa
-from .colleccio import canvi_nota, canvis_album, canvis_etiquetes, canvis_pistes, restaura
+from .colleccio import canvi_nota, canvis_album, canvis_colleccio, canvis_etiquetes, canvis_pistes, restaura
 from .ginys import Imatge, etiqueta, plural
 from .text import normalitza
 
@@ -239,3 +239,20 @@ class EditorAlbums(Editor):
     def posa_caratula(self, cami):
         self.extra["caratula"] = cami
         self.imatge.posa(type(self.un)("", "", caratula=cami))
+
+
+class EditorColleccio(EditorAlbums):
+    """El nom d'una col·lecció i el que tenen en comú tots els seus CD, encara que ara no es vegin tots."""
+
+    def __init__(self, finestra, nom):
+        albums = finestra.colleccio.de_colleccio(nom)
+        self.un = None  # encara que només en quedi un, s'edita la col·lecció i no el disc
+        Editor.__init__(self, finestra, "Edita la col·lecció", albums, "album",
+                        (("colleccio", "Nom de la col·lecció"), *_CAMPS_ALBUM[1:]),
+                        f"El que canviïs valdrà per a tots els CD ({plural(len(albums), 'àlbum', 'àlbums')}); el que no "
+                        "toquis es queda com està. Els fitxers de música no es modifiquen.")
+
+    def canvis(self, valors):
+        nom = valors.pop("colleccio", "")  # buit: es queda el que tenia
+        canvis = canvis_colleccio(self.elements, self.finestra.nom_existent(nom, self.elements)) if nom else []
+        return canvis + super().canvis(valors)

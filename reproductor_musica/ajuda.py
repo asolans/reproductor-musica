@@ -10,7 +10,7 @@ _DRECERES = (
                      ("Afegeix a una llista la pista que sona", "<Control>l"))),
     ("Biblioteca", (("Tota la música", "<Control>1"), ("Només la clàssica", "<Control>2"),
                     ("Només la popular", "<Control>3"),
-                    ("Cerca (o comença a escriure)", "<Control>f"), ("Edita el disc o la selecció", "<Control>e"),
+                    ("Cerca (o comença a escriure)", "<Control>f"), ("Edita el disc, la col·lecció o la selecció", "<Control>e"),
                     ("Menú de l'element", "<Shift>F10"), ("Torna enrere", "Escape"),
                     ("Actualitza la biblioteca", "F5"))),
     ("Selecció d'àlbums", (("Marca o desmarca un àlbum", "Ctrl+clic"), ("Marca un interval", "Maj+clic"),

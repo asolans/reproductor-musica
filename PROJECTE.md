@@ -215,10 +215,13 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
     seva carpeta. Amb el nom d'una que ja existeix, s'hi afegeixen. «Treu de la col·lecció» i «Desfés la col·lecció» no toquen cap
     fitxer. Les carpetes amb nom propi no s'agrupen soles: `clàssica/Itàlia` té desenes d'àlbums i no és cap col·lecció.
   - Es desa el nom a cada àlbum, com les estrelles (`correccio`, camp `colleccio`): es conserva en moure, i va a les còpies.
+  - «Edita la col·lecció…» (també el llapis de la seva pàgina i Ctrl+E) canvia el nom i les dades comunes de tots els CD: compositor,
+    intèrprets, direcció, any, època, país, gènere i etiquetes. Val per a tots, encara que hi hagi un filtre; els camps que no es
+    toquen es queden com estan. Les dades són de cada CD: la col·lecció no en té de pròpies, i un CD que s'hi afegeixi després no les hereta.
   - A la graella hi ha un `Grup` (`colleccio.py`), amb els mateixos camps que un `Album`. `membres` són els àlbums que representa
     qualsevol dels dos: per a la selecció i els menús s'ha de fer servir sempre això.
   - Amb una cerca o filtres diu «3 de 50 CD» i en obrir-la només es veuen aquests, amb «Mostra'ls tots». El menú i la selecció també
-    valen només per als que es veuen, també per esborrar; reanomenar i desfer, per a tota la col·lecció.
+    valen només per als que es veuen, també per esborrar; «Edita la col·lecció…» i desfer, per a tota la col·lecció.
   - La caràtula és la del primer CD que en té; dins, van per l'ordre de les carpetes. Les reproduccions se sumen, la data
     d'incorporació és la de l'última, l'any és el primer, i no té estrelles pròpies (en ordenar per estrelles va al final).
   - «Pistes» i les llistes automàtiques no agrupen res.
@@ -362,6 +365,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **recompte de reproduccions de cada disc, i ordenar-los per aquest número** (30 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **col·leccions de CD, agrupades a mà** (31 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **col·leccions detectades soles a partir de les carpetes `CD01`, `CD02`…** (31 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **editar les dades comunes d'una col·lecció** (31 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

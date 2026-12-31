@@ -126,12 +126,15 @@ def opcions_albums(finestra, albums, colleccio=""):
     quins = "l'àlbum" if un else plural(len(albums), "àlbum", "àlbums")
     opcions = [("Reprodueix", lambda: finestra.motor.reprodueix(finestra.pistes_de(albums))),
                (f"Edita {quins}…", lambda: EditorAlbums(finestra, albums).present(finestra))]
+    if colleccio:
+        edita = ("Edita la col·lecció…", lambda: finestra.edita_colleccio(colleccio))
+        # «Edita 3 àlbums…» només té sentit si hi ha un filtre i no es veuen tots.
+        opcions[1:1 if len(albums) < len(finestra.colleccio.de_colleccio(colleccio)) else 2] = [edita]
     opcions.append(("Valora…", lambda: _valora(finestra, albums)))
     if un:
         opcions.append(_nota(finestra, "album", un))
     opcions.append(("Afegeix a una llista…", lambda: finestra.tria_llista(finestra.pistes_de(albums))))
     if colleccio:
-        opcions.append(("Reanomena la col·lecció…", lambda: finestra.demana_nom(colleccio)))
         opcions.append(("Desfés la col·lecció", lambda: finestra.desfes_colleccio(colleccio)))
         if es_caixa(finestra.colleccio.de_colleccio(colleccio)):
             opcions.append(("Converteix en un sol àlbum", lambda: finestra.ajunta_cd(colleccio)))

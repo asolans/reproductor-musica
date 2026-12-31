@@ -143,6 +143,31 @@ class Caixa(unittest.TestCase):
         self.assertEqual(self.b.con.execute("SELECT COUNT(*) FROM correccio WHERE camp='colleccio'").fetchone()[0], 0)
         self.assertEqual(desfer, [("album", cds[0].clau, "colleccio", None)])
 
+    def test_caratula_triada(self):
+        self.fes(*range(1, 11))
+        self.imatges("Box/Front.jpg")
+        cds = self.llegeix()
+        automatica = self.c.agrupa(self.c.albums)[0][0].caratula
+        meva = self.d / "meva.png"
+        meva.write_bytes(b"meva")
+        desfer = self.b.desa_correccions([("album", a.clau, "caratula_caixa", str(meva)) for a in cds])
+        cds = self.llegeix()
+        copiada = Path(self.c.agrupa(self.c.albums)[0][0].caratula)
+        self.assertEqual((copiada.read_bytes(), copiada.parent), (b"meva", rutes.caratules(self.musica)))
+        self.assertEqual({a.caratula for a in cds}, {automatica})  # la dels CD no canvia
+        self.assertEqual({a.caratula_caixa for a in self.b.albums(sense=("caratula_caixa",))}, {automatica})
+        # Es conserva en canviar-li el nom i en esborrar-ne CD, però no se'n va amb els que en surten.
+        self.assertEqual({c[2] for c in canvis_colleccio(cds, "Nova", True)}, {"colleccio"})
+        self.b.desa_correccions(canvis_colleccio(cds[:1], "Una altra"))
+        self.llegeix()
+        [altra] = self.c.de_colleccio("Una altra")
+        self.assertNotIn("caratula_caixa", altra.corregits)
+        self.b.oblida(self.c.de_colleccio("La caixa")[:2])
+        self.assertTrue(copiada.exists())
+        self.b.desa_correccions(desfer)
+        self.llegeix()
+        self.assertIn(automatica, [g.caratula for g in self.c.agrupa(self.c.albums)[0]])
+
     def test_esborrar_uns_quants(self):
         self.fes(*range(1, 11))
         self.imatges("Box/Front.jpg")

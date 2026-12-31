@@ -104,8 +104,10 @@ class Grup:
         self.interpret = interprets.pop() if len(interprets) == 1 else (
             "Diversos intèrprets" if interprets else "")
         self.caratula, self.incrustada = portada.caratula, portada.incrustada
-        if tots[0].caratula_caixa and "caratula" not in tots[0].corregits:
-            self.caratula, self.incrustada = tots[0].caratula_caixa, False
+        # Primer, la que s'hagi triat per a la col·lecció. Si no, la de la caixa, llevat que s'hagi canviat la del primer CD.
+        triada = next((a.caratula_caixa for a in tots if a.caratula_caixa and "caratula_caixa" in a.corregits), "")
+        if triada or tots[0].caratula_caixa and "caratula" not in tots[0].corregits:
+            self.caratula, self.incrustada = triada or tots[0].caratula_caixa, False
         self.data = min(filter(None, map(any_de, tots)), default="")
         self.afegit = max(a.afegit for a in tots)
         self.vegades = sum(a.vegades for a in tots)
@@ -281,9 +283,15 @@ def canvis_estrelles(albums, quantes):
     return [("album", a.clau, "estrelles", nou or None) for a in albums if a.estrelles != nou]
 
 
-def canvis_colleccio(albums, nom):
-    """Posa els àlbums a la col·lecció; sense nom, els en treu, encara que surti de les carpetes."""
-    return [("album", a.clau, "colleccio", None if nom == a.caixa else nom) for a in albums if a.colleccio != nom]
+def canvis_colleccio(albums, nom, reanomena=False):
+    """Posa els àlbums a la col·lecció; sense nom, els en treu, encara que surti de les carpetes.
+
+    Si no es tracta de canviar-li el nom, la caràtula triada per a l'antiga no va amb els àlbums.
+    """
+    canviats = [a for a in albums if a.colleccio != nom]
+    return [("album", a.clau, "colleccio", None if nom == a.caixa else nom) for a in canviats] + [
+        ("album", a.clau, "caratula_caixa", None) for a in canviats
+        if not reanomena and "caratula_caixa" in a.corregits]
 
 
 def es_caixa(albums):

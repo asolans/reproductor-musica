@@ -19,9 +19,12 @@ VERSIO_ESQUEMA = 6
 _DERIVADES = ("pista", "obra", "disc", "album", "carpeta")
 CAMPS_ALBUM = ("titol", "compositor", "interpret", "director", "data", "genere", "caratula",
                "epoca", "pais", "etiquetes", "nota", "estrelles", "colleccio",
+               "caratula_caixa",  # la que s'ha triat per a la col·lecció: la tenen tots els seus CD
                "separa")  # separa: si els CD de la caixa van separats («1») o són un sol àlbum («0»)
 CAMPS_PISTA = ("titol", "obra", "compositor", "interpret", "nota")
-CAMPS_PROPIS = ("etiquetes", "nota", "estrelles", "colleccio", "separa")  # els escriu l'usuari: no corregeixen cap dada dels fitxers
+CAMPS_PROPIS = ("etiquetes", "nota", "estrelles", "colleccio", "caratula_caixa", "separa")  # els escriu l'usuari: no corregeixen cap dada dels fitxers
+
+CAMPS_IMATGE = ("caratula", "caratula_caixa")  # el valor és el camí d'una còpia de la imatge
 
 ESQUEMA = """
 -- Llistes d'escolta. «regles» (JSON) defineix les automàtiques; NULL: feta a mà.
@@ -287,7 +290,8 @@ class Biblioteca:
 
         Retorna els canvis que ho desfan.
         """
-        canvis = [(a, k, camp, self._desa_caratula(v) if camp == "caratula" and v else v)
+        copies = {v: self._desa_caratula(v) for v in {v for _, _, camp, v in canvis if camp in CAMPS_IMATGE and v}}
+        canvis = [(a, k, camp, copies[v] if camp in CAMPS_IMATGE and v else v)
                   for a, k, camp, v in canvis]
         desfer = []
         with self.con as c:
@@ -327,12 +331,13 @@ class Biblioteca:
                     if c.execute(f"SELECT 1 FROM {ambit} WHERE clau=?", (clau,)).fetchone():
                         continue
                     caratules |= {f[0] for f in c.execute(
-                        "SELECT valor FROM correccio WHERE ambit=? AND clau=? AND camp='caratula'", (ambit, clau))}
+                        "SELECT valor FROM correccio WHERE ambit=? AND clau=? AND camp IN (?,?)",
+                        (ambit, clau, *CAMPS_IMATGE))}
                     c.execute("DELETE FROM correccio WHERE ambit=? AND clau=?", (ambit, clau))
                     if ambit == "album":
                         c.execute("DELETE FROM incorporacio WHERE clau=?", (clau,))
                         c.execute("DELETE FROM reproduccio WHERE clau=?", (clau,))
-            caratules -= {f[0] for f in c.execute("SELECT valor FROM correccio WHERE camp='caratula'")}
+            caratules -= {f[0] for f in c.execute("SELECT valor FROM correccio WHERE camp IN (?,?)", CAMPS_IMATGE)}
         for valor in caratules:  # còpies de les imatges triades a mà
             cami = self.absolut(valor)
             if os.path.dirname(cami) == str(rutes.caratules(self.arrel)) and os.path.isfile(cami):
@@ -447,7 +452,7 @@ class Biblioteca:
                         "SELECT clau,camp,valor FROM correccio WHERE ambit=?", (ambit,)):
                     if clau not in claus:
                         continue
-                    if camp == "caratula" and valor:
+                    if camp in CAMPS_IMATGE and valor:
                         origen, desti = self.absolut(valor), nova.absolut(valor)
                         if not os.path.isfile(origen):
                             continue
@@ -477,8 +482,8 @@ class Biblioteca:
                 nova.crea_llista(nom, contingut, regles=regles)
 
     # Lectura
-    def albums(self, ids=None):
-        """Tots els àlbums, o només els que tenen aquests identificadors."""
+    def albums(self, ids=None, sense=()):
+        """Tots els àlbums, o només els que tenen aquests identificadors. sense: correccions que no s'hi apliquen."""
         filtre = "" if ids is None else f" WHERE id IN ({','.join(str(int(i)) for i in ids)})"
         files = self.con.execute(
             "SELECT id,clau,carpeta,titol,compositor,interpret,director,data,genere,epoca,pais,caratula,"
@@ -506,13 +511,16 @@ class Biblioteca:
                     a.compositor = resum_compositors([n for n in noms[a.id] if n])
         correccions = self._correccions("album")
         for a in albums if correccions else ():
-            if canvis := correccions.get(a.clau):
+            canvis = {c: v for c, v in correccions.get(a.clau, {}).items() if c not in sense}
+            if canvis:
                 a.corregits = tuple(canvis)
                 for camp, valor in canvis.items():
-                    if camp != "caratula":
+                    if camp not in CAMPS_IMATGE:
                         setattr(a, camp, valor)
                     elif os.path.isfile(self.absolut(valor)):
-                        a.caratula, a.incrustada = self.absolut(valor), False
+                        setattr(a, camp, self.absolut(valor))
+                        if camp == "caratula":
+                            a.incrustada = False
         return albums
 
     def pistes(self, albums):

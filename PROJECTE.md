@@ -222,7 +222,9 @@ Tasca ordinària després de cada millora, sense que calgui demanar-ho:
     qualsevol dels dos: per a la selecció i els menús s'ha de fer servir sempre això.
   - Amb una cerca o filtres diu «3 de 50 CD» i en obrir-la només es veuen aquests, amb «Mostra'ls tots». El menú i la selecció també
     valen només per als que es veuen, també per esborrar; «Edita la col·lecció…» i desfer, per a tota la col·lecció.
-  - La caràtula és la del primer CD que en té; dins, van per l'ordre de les carpetes. Les reproduccions se sumen, la data
+  - La caràtula es tria a «Edita la col·lecció…», i allà mateix es pot tornar a l'automàtica. Es desa a tots els CD (`correccio`, camp
+    `caratula_caixa`) i no canvia la de cap. Un CD que en surt o que passa a una altra col·lecció no se l'emporta.
+  - Si no se n'ha triat cap, és la de la caixa o la del primer CD que en té; dins, van per l'ordre de les carpetes. Les reproduccions se sumen, la data
     d'incorporació és la de l'última, l'any és el primer, i no té estrelles pròpies (en ordenar per estrelles va al final).
   - «Pistes» i les llistes automàtiques no agrupen res.
 - **Caixes de CD** (`CD01`, `CD02`…, o molts discos en una sola carpeta): a partir de 10 CD (`escaner.MOLTS_CD`), cada CD és un àlbum i la
@@ -366,6 +368,7 @@ Els fitxers simulats són petits i en memòria: el primer escaneig real serà m�
 - [x] Prestació: **col·leccions de CD, agrupades a mà** (31 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **col·leccions detectades soles a partir de les carpetes `CD01`, `CD02`…** (31 de desembre de 2026). El comportament és a «Com funciona».
 - [x] Prestació: **editar les dades comunes d'una col·lecció** (31 de desembre de 2026). El comportament és a «Com funciona».
+- [x] Prestació: **triar la caràtula d'una col·lecció** (31 de desembre de 2026). El comportament és a «Com funciona».
 - [ ] Fase 5: pujar-lo a GitHub i fer-ne una *release*, per tenir-lo disponible. Abans cal:
   - [fet el 30 de desembre de 2026] repositori privat a GitHub, `reproductor-musica`, amb llicència GPL 3 o posterior;
   - decidir quan es fa públic;

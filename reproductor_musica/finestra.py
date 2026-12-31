@@ -566,7 +566,7 @@ class Finestra(Adw.ApplicationWindow):
         """Posa els àlbums en una col·lecció; sense nom, els en treu."""
         nom = self.nom_existent(nom, albums)
         canvis = canvis_colleccio(albums, nom)
-        quants = plural(len(canvis), "àlbum", "àlbums")
+        quants = plural(len({clau for _, clau, *_ in canvis}), "àlbum", "àlbums")
         self.aplica(canvis, f"{quants} a la col·lecció «{nom}»" if nom else f"{quants} fora de la col·lecció")
         self.seleccio.set_active(False)
 

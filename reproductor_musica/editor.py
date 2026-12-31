@@ -1,9 +1,11 @@
 """Diàlegs per corregir les dades d'un àlbum o d'una o més pistes."""
+import os
+
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from .biblioteca import CAMPS_PROPIS
+from .biblioteca import CAMPS_PROPIS, Album
 from .categories import EPOQUES, PAISOS, POPULAR, ajunta, ordena, separa
-from .colleccio import canvi_nota, canvis_album, canvis_colleccio, canvis_etiquetes, canvis_pistes, restaura
+from .colleccio import Grup, canvi_nota, canvis_album, canvis_colleccio, canvis_etiquetes, canvis_pistes, restaura
 from .ginys import Imatge, etiqueta, plural
 from .text import normalitza
 
@@ -186,14 +188,7 @@ class EditorAlbums(Editor):
         self.pagina.add(g)
         if self.un:
             self._afegeix_camps(g, [("etiquetes", "Etiquetes, separades per comes")])
-            self.imatge = Imatge(self.finestra.caratules, 160)
-            self.imatge.posa(self.un)
-            tria = Gtk.Button(label="Canvia la caràtula…", halign=Gtk.Align.CENTER, margin_top=10)
-            tria.connect("clicked", lambda *_: self._tria())
-            g = Adw.PreferencesGroup()
-            g.add(self.imatge)
-            g.add(tria)
-            self.pagina.add(g)
+            self._grup_caratula(self.un, "Canvia la caràtula…", self.un.carpeta)
         else:
             self.afegir = Adw.EntryRow(title="Afegeix etiquetes, separades per comes")
             self.treure = Adw.EntryRow(title="Treu etiquetes")
@@ -220,12 +215,23 @@ class EditorAlbums(Editor):
             canvis.append(("album", self.un.clau, "etiquetes", ajunta(separa(etiquetes)) or None))
         return canvis
 
-    def _tria(self):
+    def _grup_caratula(self, element, text, carpeta):
+        self.imatge = Imatge(self.finestra.caratules, 160)
+        self.imatge.posa(element)
+        tria = Gtk.Button(label=text, halign=Gtk.Align.CENTER, margin_top=10)
+        tria.connect("clicked", lambda *_: self._tria(carpeta))
+        g = Adw.PreferencesGroup()
+        g.add(self.imatge)
+        g.add(tria)
+        self.pagina.add(g)
+        return g
+
+    def _tria(self, carpeta):
         filtre = Gtk.FileFilter(name="Imatges")
         filtre.add_pixbuf_formats()
         filtre.add_suffix("jfif")
         dialeg = Gtk.FileDialog(title="Tria la caràtula", default_filter=filtre,
-                                initial_folder=Gio.File.new_for_path(self.un.carpeta))
+                                initial_folder=Gio.File.new_for_path(carpeta))
 
         def fet(d, resultat):
             try:
@@ -238,21 +244,51 @@ class EditorAlbums(Editor):
 
     def posa_caratula(self, cami):
         self.extra["caratula"] = cami
-        self.imatge.posa(type(self.un)("", "", caratula=cami))
+        self.imatge.posa(Album("", "", caratula=cami))
 
 
 class EditorColleccio(EditorAlbums):
     """El nom d'una col·lecció i el que tenen en comú tots els seus CD, encara que ara no es vegin tots."""
 
     def __init__(self, finestra, nom):
-        albums = finestra.colleccio.de_colleccio(nom)
+        self.nom, albums = nom, finestra.colleccio.de_colleccio(nom)
         self.un = None  # encara que només en quedi un, s'edita la col·lecció i no el disc
         Editor.__init__(self, finestra, "Edita la col·lecció", albums, "album",
                         (("colleccio", "Nom de la col·lecció"), *_CAMPS_ALBUM[1:]),
                         f"El que canviïs valdrà per a tots els CD ({plural(len(albums), 'àlbum', 'àlbums')}); el que no "
                         "toquis es queda com està. Els fitxers de música no es modifiquen.")
 
+    def _mes_grups(self):
+        super()._mes_grups()
+        g = self._grup_caratula(self._grup(self.elements), "Canvia la caràtula de la col·lecció…",
+                                os.path.commonpath([a.carpeta for a in self.elements]))
+        self.automatica = Gtk.Button(label="Torna a la caràtula automàtica", halign=Gtk.Align.CENTER, margin_top=6,
+                                     visible=any("caratula_caixa" in a.corregits for a in self.elements))
+        self.automatica.add_css_class("flat")
+        self.automatica.connect("clicked", lambda *_: self._treu_caratula())
+        g.add(self.automatica)
+
+    def _grup(self, albums):
+        grup = Grup(self.nom)
+        grup.posa(albums, albums)
+        return grup
+
+    def posa_caratula(self, cami):
+        self.extra["caratula_caixa"] = cami
+        self.imatge.posa(Album("", "", caratula=cami))
+        self.automatica.set_visible(True)
+
+    def _treu_caratula(self):
+        self.extra["caratula_caixa"] = None
+        self.automatica.set_visible(False)
+        # La que hi haurà en desar: la que surt de les carpetes no és en memòria mentre n'hi ha una de triada.
+        self.imatge.posa(self._grup(self.finestra.biblioteca.albums(
+            [a.id for a in self.elements], sense=("caratula_caixa",))))
+
     def canvis(self, valors):
         nom = valors.pop("colleccio", "")  # buit: es queda el que tenia
-        canvis = canvis_colleccio(self.elements, self.finestra.nom_existent(nom, self.elements)) if nom else []
+        canvis = canvis_colleccio(self.elements, self.finestra.nom_existent(nom, self.elements), True) if nom else []
+        if "caratula_caixa" in valors:
+            cami = valors.pop("caratula_caixa")
+            canvis += [("album", a.clau, "caratula_caixa", cami) for a in self.elements]
         return canvis + super().canvis(valors)
